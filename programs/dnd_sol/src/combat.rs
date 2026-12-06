@@ -258,20 +258,25 @@ pub fn resolve_round(input: RoundInput) -> RoundOutcome {
         input.player.to_hit.unwrap_or(0) as i16,
         input.monster_ac,
     );
+    let mut player_damage_dice: Vec<u8> = Vec::new();
     let player_damages = if player_hit_success {
-        let base = attack_damage(input.player, |roll_index, die_index, die| {
-            derive_die(
-                Sender::Player,
-                RollType::Damage,
-                &input.raw,
-                input.encounter_id,
-                input.round,
-                roll_index,
-                die_index,
-                die,
-                Some(&input.character),
-            )
-        });
+        let base = attack_damage(
+            input.player,
+            |roll_index, die_index, die| {
+                derive_die(
+                    Sender::Player,
+                    RollType::Damage,
+                    &input.raw,
+                    input.encounter_id,
+                    input.round,
+                    roll_index,
+                    die_index,
+                    die,
+                    Some(&input.character),
+                )
+            },
+            &mut player_damage_dice,
+        );
         // nat 20 doubles the damage dice; modeled as a doubled total.
         base * if player_crit { 2 } else { 1 }
     } else {
@@ -298,20 +303,25 @@ pub fn resolve_round(input: RoundInput) -> RoundOutcome {
         input.monster.to_hit.unwrap_or(0) as i16,
         input.player_ac,
     );
+    let mut monster_damage_dice: Vec<u8> = Vec::new();
     let monster_damages = if monster_hit_success {
-        attack_damage(input.monster, |roll_index, die_index, die| {
-            derive_die(
-                Sender::Monster,
-                RollType::Damage,
-                &input.raw,
-                input.encounter_id,
-                input.round,
-                roll_index,
-                die_index,
-                die,
-                None,
-            )
-        })
+        attack_damage(
+            input.monster,
+            |roll_index, die_index, die| {
+                derive_die(
+                    Sender::Monster,
+                    RollType::Damage,
+                    &input.raw,
+                    input.encounter_id,
+                    input.round,
+                    roll_index,
+                    die_index,
+                    die,
+                    None,
+                )
+            },
+            &mut monster_damage_dice,
+        )
     } else {
         0
     };
@@ -343,6 +353,8 @@ pub fn resolve_round(input: RoundInput) -> RoundOutcome {
             monster_hp,
             character_hp,
             status,
+            player_damage_dice,
+            monster_damage_dice,
         },
         monster_hp,
         character_hp,
@@ -553,6 +565,7 @@ mod tests {
         let outcome = resolve_round(input);
         assert!(!outcome.result.player_hit_success);
         assert_eq!(outcome.result.player_damages, 0);
+        assert!(outcome.result.player_damage_dice.is_empty());
     }
 
     #[test]
@@ -575,6 +588,8 @@ mod tests {
         let outcome = resolve_round(input);
         assert!(outcome.result.player_crit);
         assert_eq!(outcome.result.player_damages, base as u16 * 2);
+        // The reported dice are the base rolls; only the total is doubled.
+        assert_eq!(outcome.result.player_damage_dice, vec![base]);
     }
 
     #[test]
@@ -585,21 +600,25 @@ mod tests {
         let mut input = round_input(&player, &monster);
         input.raw = raw;
         let outcome = resolve_round(input);
-        let expected = (0..3).fold(5u16, |sum, die_index| {
-            sum + derive_die(
-                Sender::Monster,
-                RollType::Damage,
-                &raw,
-                1,
-                1,
-                0,
-                die_index,
-                6,
-                None,
-            ) as u16
-        });
+        let rolled: Vec<u8> = (0..3)
+            .map(|die_index| {
+                derive_die(
+                    Sender::Monster,
+                    RollType::Damage,
+                    &raw,
+                    1,
+                    1,
+                    0,
+                    die_index,
+                    6,
+                    None,
+                )
+            })
+            .collect();
+        let expected = rolled.iter().fold(5u16, |sum, die| sum + *die as u16);
         assert!(outcome.result.monster_hit_success);
         assert_eq!(outcome.result.monster_damages, expected);
+        assert_eq!(outcome.result.monster_damage_dice, rolled);
     }
 
     #[test]
