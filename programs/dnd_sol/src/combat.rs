@@ -81,6 +81,11 @@ impl CombatSession {
 
 /// Scalar round report. Only the hit roll is a d20; damage totals come from the
 /// attack's own dice.
+///
+/// The rolled damage dice are returned individually (group order, then die
+/// order) so the UI can show each die settling on its real face instead of
+/// re-deriving the keccak lanes client-side. The totals are pre-bonus sums
+/// already scaled by the crit; the dice are the raw base rolls.
 #[derive(Clone, Debug, PartialEq, Eq, AnchorSerialize, AnchorDeserialize)]
 pub struct CombatRoundResult {
     pub round: u8,
@@ -94,6 +99,8 @@ pub struct CombatRoundResult {
     pub monster_hp: u16,
     pub character_hp: u16,
     pub status: CombatStatus,
+    pub player_damage_dice: Vec<u8>,
+    pub monster_damage_dice: Vec<u8>,
 }
 
 /// Floored `(stat - 10) / 2`, valid for negative results.
