@@ -71,7 +71,9 @@ export interface CharacterStats {
   hit_points?: number;
 }
 
-const RULE_27_STATS = 27;
+export const RULE_27_STATS = 27;
+export const MIN_CHARACTER_STAT_VALUE = 8;
+export const MAX_CHARACTER_STAT_VALUE = 15;
 
 export function statsValue27RuleCost(stat_value: number): number {
   switch (stat_value) {
