@@ -6,7 +6,8 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import type { z } from "zod";
+import { characterCreationFormSchema } from "@/app/create-character/form";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -36,43 +37,21 @@ import {
 	CharacterClass,
 	CharacterRace,
 	type CharacterStats,
+	MIN_CHARACTER_STAT_VALUE,
+	STARTING_STATS_VALUES,
 } from "@/models/types";
 import { useSolanaService } from "@/services/solana.service";
 import { useCharactersStore } from "@/stores/characters.store";
 import { useCharacterStore } from "@/stores/selectedCharacter.store";
 
-const formSchema = z
-	.object({
-		name: z.string().min(2, {
-			message: "Name must be at least 2 characters.",
-		}),
-		character_class: z.nativeEnum(CharacterClass, {
-			required_error: "Please select a class.",
-		}),
-		race: z.nativeEnum(CharacterRace, {
-			required_error: "Please select a race.",
-		}),
-		strength: z.coerce.number().min(0).max(10),
-		dexterity: z.coerce.number().min(0).max(10),
-		constitution: z.coerce.number().min(0).max(10),
-		intelligence: z.coerce.number().min(0).max(10),
-		wisdom: z.coerce.number().min(0).max(10),
-		charisma: z.coerce.number().min(0).max(10),
-	})
-	.refine(
-		(data) =>
-			data.strength +
-				data.dexterity +
-				data.constitution +
-				data.intelligence +
-				data.wisdom +
-				data.charisma ===
-			10,
-		{
-			message: "Total of all stats must equal 10",
-			path: [""],
-		},
-	);
+const STAT_FIELDS = [
+	{ name: "strength", label: "Strength" },
+	{ name: "dexterity", label: "Dexterity" },
+	{ name: "constitution", label: "Constitution" },
+	{ name: "intelligence", label: "Intelligence" },
+	{ name: "wisdom", label: "Wisdom" },
+	{ name: "charisma", label: "Charisma" },
+] as const;
 
 export default function CreateCharacterPage() {
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -82,22 +61,22 @@ export default function CreateCharacterPage() {
 	const { createCharacter } = useSolanaService();
 	const wallet = useAnchorWallet();
 
-	const form = useForm<z.infer<typeof formSchema>>({
-		resolver: zodResolver(formSchema),
+	const form = useForm<z.infer<typeof characterCreationFormSchema>>({
+		resolver: zodResolver(characterCreationFormSchema),
 		defaultValues: {
 			name: "",
 			character_class: undefined,
 			race: undefined,
-			strength: 0,
-			dexterity: 0,
-			constitution: 0,
-			intelligence: 0,
-			wisdom: 0,
-			charisma: 0,
+			strength: MIN_CHARACTER_STAT_VALUE,
+			dexterity: MIN_CHARACTER_STAT_VALUE,
+			constitution: MIN_CHARACTER_STAT_VALUE,
+			intelligence: MIN_CHARACTER_STAT_VALUE,
+			wisdom: MIN_CHARACTER_STAT_VALUE,
+			charisma: MIN_CHARACTER_STAT_VALUE,
 		},
 	});
 
-	async function onSubmit(values: z.infer<typeof formSchema>) {
+	async function onSubmit(values: z.infer<typeof characterCreationFormSchema>) {
 		setIsSubmitting(true);
 		try {
 			const stats: CharacterStats = {
@@ -222,89 +201,36 @@ export default function CreateCharacterPage() {
 							<div>
 								<h3 className="text-lg font-medium mb-4">Character Stats</h3>
 								<div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-									<FormField
-										control={form.control}
-										name="strength"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Strength</FormLabel>
-												<FormControl>
-													<Input type="number" min="0" max="20" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="dexterity"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Dexterity</FormLabel>
-												<FormControl>
-													<Input type="number" min="0" max="20" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="constitution"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Constitution</FormLabel>
-												<FormControl>
-													<Input type="number" min="0" max="20" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="intelligence"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Intelligence</FormLabel>
-												<FormControl>
-													<Input type="number" min="0" max="20" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="wisdom"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Wisdom</FormLabel>
-												<FormControl>
-													<Input type="number" min="0" max="20" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="charisma"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Charisma</FormLabel>
-												<FormControl>
-													<Input type="number" min="0" max="20" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
+									{STAT_FIELDS.map((stat) => (
+										<FormField
+											key={stat.name}
+											control={form.control}
+											name={stat.name}
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>{stat.label}</FormLabel>
+													<Select
+														onValueChange={(value) => field.onChange(Number(value))}
+														value={String(field.value)}
+													>
+														<FormControl>
+															<SelectTrigger>
+																<SelectValue placeholder="Select value" />
+															</SelectTrigger>
+														</FormControl>
+														<SelectContent>
+															{STARTING_STATS_VALUES.map((value) => (
+																<SelectItem key={value} value={String(value)}>
+																	{value}
+																</SelectItem>
+															))}
+														</SelectContent>
+													</Select>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									))}
 								</div>
 							</div>
 
