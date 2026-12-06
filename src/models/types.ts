@@ -97,6 +97,8 @@ export function statsValue27RuleCost(stat_value: number): number {
   }
 }
 
+export const STARTING_STATS_VALUES = [8, 9, 10, 11, 12, 13, 14, 15];
+
 export function areStatsRespecting27Rule(stats: CharacterStats): boolean {
 
   const sum = statsValue27RuleCost(stats.strength)
