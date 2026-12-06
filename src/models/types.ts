@@ -309,9 +309,18 @@ export interface CombatMonsterPreview {
   loot: MonsterLoot;
 }
 
+export interface PlayerAttackDamage {
+  die: DiceType;
+  num_die: number;
+  damage_bonus?: number;
+}
+
 export interface PlayerAttackOption {
   id: string;
   label: string;
+  /** Attack bonus; the UI shows `d20 + to_hit` against the target AC. */
+  to_hit: number;
+  damages: PlayerAttackDamage[];
 }
 
 export interface EncounterResponse {
