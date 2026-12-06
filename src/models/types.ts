@@ -71,6 +71,44 @@ export interface CharacterStats {
   hit_points?: number;
 }
 
+const RULE_27_STATS = 27;
+
+export function statsValue27RuleCost(stat_value: number): number {
+  switch (stat_value) {
+    case(8):
+      return 0;
+    case(9):
+      return 1;
+    case(10):
+      return 2;
+    case(11):
+      return 3;
+    case(12):
+      return 4;
+    case(13):
+      return 5;
+    case(14):
+      return 7;
+    case(15):
+      return 9;
+    // Should fail anyway, starting values should only be then ones set above
+    default:
+      return RULE_27_STATS;
+  }
+}
+
+export function areStatsRespecting27Rule(stats: CharacterStats): boolean {
+
+  const sum = statsValue27RuleCost(stats.strength)
+  + statsValue27RuleCost(stats.dexterity);
+  + statsValue27RuleCost(stats.constitution);
+  + statsValue27RuleCost(stats.intelligence);
+  + statsValue27RuleCost(stats.wisdom);
+  + statsValue27RuleCost(stats.charisma);
+
+  return (sum === RULE_27_STATS);
+}
+
 export enum CharacterRace {
   Human="human",
   Elf="elf",
