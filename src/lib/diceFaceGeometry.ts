@@ -33,11 +33,23 @@ const FONT_EDGE_FACTOR_BY_DICE: Record<DiceType, number> = {
   [DiceType.D2]: 0.42,
   [DiceType.D4]: 0.38,
   [DiceType.D6]: 0.44,
+  [DiceType.D8]: 0.32,
+  [DiceType.D10]: 0.34,
+  [DiceType.D12]: 0.3,
   [DiceType.D20]: 0.28,
+  // D100 renders as two D10 pieces; the shape factor is the D10 one.
+  [DiceType.D100]: 0.34,
 };
+
+/** Shape face labels: D10-style dice are numbered 0..9, the rest 1..sides. */
+export const getFaceNumbers = (diceType: DiceType): number[] =>
+  diceType === DiceType.D10 || diceType === DiceType.D100
+    ? [...Array(10)].map((_, index) => index)
+    : [...Array(diceType)].map((_, index) => index + 1);
 
 export interface FaceLabelTransform {
   faceNumber: number;
+  label: string;
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
   fontSize: number;
@@ -53,8 +65,17 @@ export const getMaterialCount = (diceType: DiceType): number => {
       return 4;
     case DiceType.D6:
       return 6;
+    case DiceType.D8:
+      return 8;
+    case DiceType.D10:
+      return 10;
+    case DiceType.D12:
+      return 12;
     case DiceType.D20:
       return 20;
+    case DiceType.D100:
+      // D100 is two D10 pieces; the base shape has 10 faces.
+      return 10;
     default: {
       const exhaustive: never = diceType;
       return exhaustive;
@@ -69,11 +90,17 @@ export const getFaceMaterialIndex = (
   switch (diceType) {
     case DiceType.D2:
       return D2_FACE_TO_MATERIAL[faceNumber] ?? 0;
-    case DiceType.D4:
-    case DiceType.D20:
-      return faceNumber - 1;
     case DiceType.D6:
       return D6_FACE_TO_MATERIAL[faceNumber];
+    case DiceType.D10:
+    case DiceType.D100:
+      // D10-style faces are numbered 0..9, so the face is its own material.
+      return faceNumber;
+    case DiceType.D4:
+    case DiceType.D8:
+    case DiceType.D12:
+    case DiceType.D20:
+      return faceNumber - 1;
     default: {
       const exhaustive: never = diceType;
       return exhaustive;
@@ -94,7 +121,12 @@ export const getFaceNumberForMaterialIndex = (
         return 2;
       }
       return null;
+    case DiceType.D10:
+    case DiceType.D100:
+      return materialIndex;
     case DiceType.D4:
+    case DiceType.D8:
+    case DiceType.D12:
     case DiceType.D20:
       return materialIndex + 1;
     case DiceType.D6:
@@ -106,14 +138,17 @@ export const getFaceNumberForMaterialIndex = (
   }
 };
 
+/** Groups must be contiguous in the source geometry: `indicesPerFace` is 3 for
+ * triangular faces, 6 for a d10 kite (2 triangles), 9 for a d12 pentagon. */
 const splitFaceGroups = (
   geometry: THREE.BufferGeometry,
-  faceCount: number
+  faceCount: number,
+  indicesPerFace = 3
 ): void => {
   geometry.clearGroups();
 
   for (let face = 0; face < faceCount; face += 1) {
-    geometry.addGroup(face * 3, 3, face);
+    geometry.addGroup(face * indicesPerFace, indicesPerFace, face);
   }
 };
 
@@ -264,7 +299,11 @@ const applyPlanarFaceUvs = (
         .forEach((group) => applyPlanarUvsToGroup(geometry, group));
       break;
     case DiceType.D4:
+    case DiceType.D8:
+    case DiceType.D10:
+    case DiceType.D12:
     case DiceType.D20:
+    case DiceType.D100:
       geometry.groups.forEach((group) => applyPlanarUvsToGroup(geometry, group));
       break;
     case DiceType.D6:
@@ -274,6 +313,64 @@ const applyPlanarFaceUvs = (
       return exhaustive;
     }
   }
+};
+
+const D10_RADIUS = 1.5;
+/** Apex height of an equal-edge pentagonal trapezohedron on the unit sphere. */
+const D10_APEX_Y = 1 / Math.sqrt(5);
+
+/**
+ * Pentagonal trapezohedron (d10). Three.js has no primitive for it, so the
+ * 12 vertices (two apices + two offset pentagon rings) go through
+ * `PolyhedronGeometry`. Each of the 10 kite faces is two triangles, pushed
+ * contiguously so `splitFaceGroups(geometry, 10, 6)` slices one kite per group.
+ */
+const createD10Geometry = (): THREE.BufferGeometry => {
+  const ringRadius = Math.sqrt(1 - D10_APEX_Y ** 2);
+  const step = (Math.PI * 2) / 5;
+  const vertices = [0, 1, 0, 0, -1, 0];
+
+  for (let k = 0; k < 5; k += 1) {
+    const angle = step * k;
+    vertices.push(
+      ringRadius * Math.cos(angle),
+      D10_APEX_Y,
+      ringRadius * Math.sin(angle)
+    );
+  }
+
+  for (let k = 0; k < 5; k += 1) {
+    const angle = step * k + step / 2;
+    vertices.push(
+      ringRadius * Math.cos(angle),
+      -D10_APEX_Y,
+      ringRadius * Math.sin(angle)
+    );
+  }
+
+  const top = (k: number) => 2 + (((k % 5) + 5) % 5);
+  const bottom = (k: number) => 7 + (((k % 5) + 5) % 5);
+  const indices: number[] = [];
+  const triangle = (a: number, b: number, c: number) => indices.push(a, b, c);
+
+  for (let k = 0; k < 5; k += 1) {
+    // Upper kite: apex, top[k], bottom[k], top[k + 1].
+    triangle(0, top(k), bottom(k));
+    triangle(0, bottom(k), top(k + 1));
+    // Lower kite: apex, bottom[k], top[k + 1], bottom[k + 1].
+    triangle(1, bottom(k), top(k + 1));
+    triangle(1, top(k + 1), bottom(k + 1));
+  }
+
+  const geometry = new THREE.PolyhedronGeometry(
+    vertices,
+    indices,
+    D10_RADIUS,
+    0
+  );
+  splitFaceGroups(geometry, 10, 6);
+
+  return geometry;
 };
 
 export const createDiceGeometry = (diceType: DiceType): THREE.BufferGeometry => {
@@ -291,11 +388,28 @@ export const createDiceGeometry = (diceType: DiceType): THREE.BufferGeometry => 
     case DiceType.D6:
       geometry = new THREE.BoxGeometry(1.65, 1.65, 1.65);
       break;
+    case DiceType.D8: {
+      geometry = new THREE.OctahedronGeometry(1.5, 0);
+      splitFaceGroups(geometry, 8);
+      break;
+    }
+    case DiceType.D10:
+      geometry = createD10Geometry();
+      break;
+    case DiceType.D12: {
+      geometry = new THREE.DodecahedronGeometry(1.5, 0);
+      splitFaceGroups(geometry, 12, 9);
+      break;
+    }
     case DiceType.D20: {
       geometry = new THREE.IcosahedronGeometry(1.5, 0);
       splitFaceGroups(geometry, 20);
       break;
     }
+    case DiceType.D100:
+      // D100 renders as two D10 pieces; its base shape is the d10.
+      geometry = createD10Geometry();
+      break;
     default: {
       const exhaustive: never = diceType;
       return exhaustive;
@@ -420,7 +534,7 @@ const getFaceMinEdgeLength = (vertices: THREE.Vector3[]): number => {
 
 export const getFaceLabelFontSize = (
   diceType: DiceType,
-  faceNumber: number,
+  label: string,
   vertices: THREE.Vector3[]
 ): number => {
   const centroid = vertices
@@ -437,16 +551,24 @@ export const getFaceLabelFontSize = (
 
   let fontSize = basis * FONT_EDGE_FACTOR_BY_DICE[diceType];
 
-  if (String(faceNumber).length >= 2) {
+  if (label.length >= 2) {
     fontSize *= 0.72;
   }
 
   return fontSize;
 };
 
+interface FaceLabelOptions {
+  /** Multiplies the face value (10 for a percentile tens die). */
+  labelMultiplier?: number;
+  /** Zero-pads the label to this width (2 for percentile dice). */
+  labelDigits?: number;
+}
+
 export const getFaceLabelTransforms = (
   geometry: THREE.BufferGeometry,
-  diceType: DiceType
+  diceType: DiceType,
+  { labelMultiplier = 1, labelDigits = 1 }: FaceLabelOptions = {}
 ): FaceLabelTransform[] => {
   const transforms: FaceLabelTransform[] = [];
   const materialCount = getMaterialCount(diceType);
@@ -457,6 +579,11 @@ export const getFaceLabelTransforms = (
     if (faceNumber === null) {
       continue;
     }
+
+    const label = String(faceNumber * labelMultiplier).padStart(
+      labelDigits,
+      "0"
+    );
 
     const group = getGeometryGroupForMaterialIndex(geometry, materialIndex);
     const position = geometry.attributes.position as THREE.BufferAttribute;
@@ -476,9 +603,10 @@ export const getFaceLabelTransforms = (
 
     transforms.push({
       faceNumber,
+      label,
       position: labelPosition,
       quaternion,
-      fontSize: getFaceLabelFontSize(diceType, faceNumber, vertices),
+      fontSize: getFaceLabelFontSize(diceType, label, vertices),
     });
   }
 
@@ -508,7 +636,7 @@ export const buildTargetRotationsFromGeometry = (
   const geometry = createDiceGeometry(diceType);
   const rotations: Record<number, DiceRotation> = {};
 
-  for (let face = 1; face <= diceType; face += 1) {
+  for (const face of getFaceNumbers(diceType)) {
     const materialIndex = getFaceMaterialIndex(diceType, face);
     const normal = getFaceNormalForMaterialIndex(geometry, materialIndex);
     rotations[face] = getRotationToFaceCamera(normal);
@@ -538,8 +666,20 @@ export const prepareDiceGeometry = (
     case DiceType.D4:
       splitFaceGroups(prepared, 4);
       break;
+    case DiceType.D8:
+      splitFaceGroups(prepared, 8);
+      break;
+    case DiceType.D10:
+      splitFaceGroups(prepared, 10, 6);
+      break;
+    case DiceType.D12:
+      splitFaceGroups(prepared, 12, 9);
+      break;
     case DiceType.D20:
       splitFaceGroups(prepared, 20);
+      break;
+    case DiceType.D100:
+      splitFaceGroups(prepared, 10, 6);
       break;
     case DiceType.D2:
     case DiceType.D6:
