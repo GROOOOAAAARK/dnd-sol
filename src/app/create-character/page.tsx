@@ -234,6 +234,12 @@ export default function CreateCharacterPage() {
 								</div>
 							</div>
 
+							{!wallet ? (
+								<p className="text-sm text-muted-foreground text-center">
+									Connect your wallet to create a character.
+								</p>
+							) : null}
+
 							<Button
 								type="submit"
 								className="w-full"
