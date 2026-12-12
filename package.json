@@ -10,7 +10,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "verify:attestation": "bun scripts/verify-attestation-golden.ts",
+    "setup:config": "bun scripts/init-config.ts"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.31.0",
@@ -42,6 +44,7 @@
     "react-dom": "19.2.0",
     "react-hook-form": "^7.56.1",
     "shadcn": "^2.5.0",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.2.0",
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.184.0",
