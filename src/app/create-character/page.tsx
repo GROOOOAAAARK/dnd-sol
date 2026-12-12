@@ -2,10 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { type FieldErrors, useForm } from "react-hook-form";
+import { toast } from "sonner";
 import type { z } from "zod";
 import { characterCreationFormSchema } from "@/app/create-character/form";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,9 @@ import {
 	CharacterRace,
 	type CharacterStats,
 	MIN_CHARACTER_STAT_VALUE,
+	RULE_27_STATS,
 	STARTING_STATS_VALUES,
+	statsValue27RuleCost,
 } from "@/models/types";
 import { useSolanaService } from "@/services/solana.service";
 import { useCharactersStore } from "@/stores/characters.store";
@@ -75,6 +78,24 @@ export default function CreateCharacterPage() {
 			charisma: MIN_CHARACTER_STAT_VALUE,
 		},
 	});
+
+	const watchedStats = form.watch(STAT_FIELDS.map((field) => field.name));
+	const usedPoints = watchedStats.reduce(
+		(total, value) => total + statsValue27RuleCost(value),
+		0,
+	);
+
+	function onInvalid(
+		errors: FieldErrors<z.infer<typeof characterCreationFormSchema>>,
+	) {
+		const ruleMessage = errors.root?.message;
+		toast.error(
+			ruleMessage ? "27th rule not satisfied" : "Invalid character details",
+			{
+				description: ruleMessage ?? "Please check the highlighted fields.",
+			},
+		);
+	}
 
 	async function onSubmit(values: z.infer<typeof characterCreationFormSchema>) {
 		setIsSubmitting(true);
@@ -125,7 +146,10 @@ export default function CreateCharacterPage() {
 				</CardHeader>
 				<CardContent>
 					<Form {...form}>
-						<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+						<form
+							onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+							className="space-y-6"
+						>
 							<FormField
 								control={form.control}
 								name="name"
@@ -199,7 +223,24 @@ export default function CreateCharacterPage() {
 							</div>
 
 							<div>
-								<h3 className="text-lg font-medium mb-4">Character Stats</h3>
+								<div className="flex items-baseline justify-between mb-4">
+									<h3 className="text-lg font-medium">Character Stats</h3>
+									<p
+										className={
+											usedPoints === RULE_27_STATS
+												? "text-sm font-medium text-success"
+												: "text-sm font-medium text-destructive"
+										}
+									>
+										27th rule: {usedPoints} / {RULE_27_STATS}
+									</p>
+								</div>
+								{form.formState.errors.root?.message ? (
+									<div className="mb-4 flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+										<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+										<span>{form.formState.errors.root.message}</span>
+									</div>
+								) : null}
 								<div className="grid grid-cols-2 md:grid-cols-3 gap-4">
 									{STAT_FIELDS.map((stat) => (
 										<FormField
@@ -208,7 +249,12 @@ export default function CreateCharacterPage() {
 											name={stat.name}
 											render={({ field }) => (
 												<FormItem>
-													<FormLabel>{stat.label}</FormLabel>
+													<div className="flex items-center justify-between">
+														<FormLabel>{stat.label}</FormLabel>
+														<span className="text-xs font-normal text-muted-foreground">
+															{statsValue27RuleCost(field.value)} pts
+														</span>
+													</div>
 													<Select
 														onValueChange={(value) => field.onChange(Number(value))}
 														value={String(field.value)}

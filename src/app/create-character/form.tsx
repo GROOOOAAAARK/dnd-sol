@@ -59,6 +59,6 @@ export const characterCreationFormSchema = z
 			message:
 				"Stats setting at creation must respect the rule 27, and equal " +
 				RULE_27_STATS,
-			path: [""],
+			path: ["root"],
 		},
 	);
