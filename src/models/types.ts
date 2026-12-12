@@ -2,73 +2,73 @@
 import type { DiceType } from "@/lib/diceTypes";
 
 export enum DamageType {
-  Acid = "acid",
-  Bludgeoning = "bludgeoning",
-  Cold = "cold",
-  Fire = "fire",
-  Force = "force",
-  Lightning = "lightning",
-  Necrotic = "necrotic",
-  Piercing = "piercing",
-  Poison = "poison",
-  Psychic = "psychic",
-  Radiant = "radiant",
-  Slashing = "slashing",
-  Thunder = "thunder",
+	Acid = "acid",
+	Bludgeoning = "bludgeoning",
+	Cold = "cold",
+	Fire = "fire",
+	Force = "force",
+	Lightning = "lightning",
+	Necrotic = "necrotic",
+	Piercing = "piercing",
+	Poison = "poison",
+	Psychic = "psychic",
+	Radiant = "radiant",
+	Slashing = "slashing",
+	Thunder = "thunder",
 }
 
 // Materializing resistances and weaknesses; this modifier will apply on damages
 export enum DamageModifierType {
-  Immunity = 0,
-  VeryLow = 0.5,
-  Low = 0.75,
-  // Default value => Neutral
-  Neutral = 1,
-  High = 1.5,
-  VeryHigh = 2,
+	Immunity = 0,
+	VeryLow = 0.5,
+	Low = 0.75,
+	// Default value => Neutral
+	Neutral = 1,
+	High = 1.5,
+	VeryHigh = 2,
 }
 
 export interface DamageModifier {
-  type: DamageModifierType;
-  damages: DamageType[];
+	type: DamageModifierType;
+	damages: DamageType[];
 }
 
 export interface Damage {
-  dice_roll: DiceRollInfos;
-  damage_type: DamageType;
-  damage_bonus?: number;
+	dice_roll: DiceRollInfos;
+	damage_type: DamageType;
+	damage_bonus?: number;
 }
 
 export interface DiceRollInfos {
-  die: DiceType;
-  num_die: number;
+	die: DiceType;
+	num_die: number;
 }
 
 export enum AttackType {
-  Melee = "Melee",
-  Throw = "throw",
-  Spell = "spell",
+	Melee = "Melee",
+	Throw = "throw",
+	Spell = "spell",
 }
 
 export interface Attack {
-  id?: string;
+	id?: string;
 	name: string;
-  damages: Damage[];
-  type: AttackType;
-  /** Attack-roll bonus added to the d20 (the `+5` of `+5 (2d8+3)`). */
-  to_hit?: number;
+	damages: Damage[];
+	type: AttackType;
+	/** Attack-roll bonus added to the d20 (the `+5` of `+5 (2d8+3)`). */
+	to_hit?: number;
 }
 
 // Character types
 export interface CharacterStats {
-  strength: number;
-  dexterity: number;
-  constitution: number;
-  intelligence: number;
-  wisdom: number;
-  charisma: number;
-  health?: number;
-  hit_points?: number;
+	strength: number;
+	dexterity: number;
+	constitution: number;
+	intelligence: number;
+	wisdom: number;
+	charisma: number;
+	health?: number;
+	hit_points?: number;
 }
 
 export const RULE_27_STATS = 27;
@@ -76,153 +76,152 @@ export const MIN_CHARACTER_STAT_VALUE = 8;
 export const MAX_CHARACTER_STAT_VALUE = 15;
 
 export function statsValue27RuleCost(stat_value: number): number {
-  switch (stat_value) {
-    case(8):
-      return 0;
-    case(9):
-      return 1;
-    case(10):
-      return 2;
-    case(11):
-      return 3;
-    case(12):
-      return 4;
-    case(13):
-      return 5;
-    case(14):
-      return 7;
-    case(15):
-      return 9;
-    // Should fail anyway, starting values should only be then ones set above
-    default:
-      return RULE_27_STATS;
-  }
+	switch (stat_value) {
+		case 8:
+			return 0;
+		case 9:
+			return 1;
+		case 10:
+			return 2;
+		case 11:
+			return 3;
+		case 12:
+			return 4;
+		case 13:
+			return 5;
+		case 14:
+			return 7;
+		case 15:
+			return 9;
+		// Should fail anyway, starting values should only be then ones set above
+		default:
+			return RULE_27_STATS;
+	}
 }
 
 export const STARTING_STATS_VALUES = [8, 9, 10, 11, 12, 13, 14, 15];
 
 export function areStatsRespecting27Rule(stats: CharacterStats): boolean {
+	const sum =
+		statsValue27RuleCost(stats.strength) +
+		statsValue27RuleCost(stats.dexterity) +
+		statsValue27RuleCost(stats.constitution) +
+		statsValue27RuleCost(stats.intelligence) +
+		statsValue27RuleCost(stats.wisdom) +
+		statsValue27RuleCost(stats.charisma);
 
-  const sum = statsValue27RuleCost(stats.strength)
-  + statsValue27RuleCost(stats.dexterity);
-  + statsValue27RuleCost(stats.constitution);
-  + statsValue27RuleCost(stats.intelligence);
-  + statsValue27RuleCost(stats.wisdom);
-  + statsValue27RuleCost(stats.charisma);
-
-  return (sum === RULE_27_STATS);
+	return sum === RULE_27_STATS;
 }
 
 export enum CharacterRace {
-  Human="human",
-  Elf="elf",
-  Dwarf="dwarf",
-  Halfling="halfling",
-  Tiefling="tiefling",
-  Githyanki="githyanki",
-  Orc="orc",
-  Dragonborn="dragonborn",
+	Human = "human",
+	Elf = "elf",
+	Dwarf = "dwarf",
+	Halfling = "halfling",
+	Tiefling = "tiefling",
+	Githyanki = "githyanki",
+	Orc = "orc",
+	Dragonborn = "dragonborn",
 }
 
 export type CharacterRaceValue = `${CharacterRace}`;
 
 export enum CharacterClass {
-  Warrior="warrior",
-  Thief="thief",
-  Barbarian="barbarian",
-  Monk="monk",
-  Wizard="wizard",
-  Sorcerer="sorcerer",
-  Druid="druid",
+	Warrior = "warrior",
+	Thief = "thief",
+	Barbarian = "barbarian",
+	Monk = "monk",
+	Wizard = "wizard",
+	Sorcerer = "sorcerer",
+	Druid = "druid",
 }
 
 export type CharacterClassValue = `${CharacterClass}`;
 
 export interface Character {
-  id?: string; // Account PubKey
-  name: string;
-  character_class: CharacterClassValue;
-  race: CharacterRaceValue;
-  stats: CharacterStats;
-  level?: number;
-  experience?: number;
+	id?: string; // Account PubKey
+	name: string;
+	character_class: CharacterClassValue;
+	race: CharacterRaceValue;
+	stats: CharacterStats;
+	level?: number;
+	experience?: number;
 }
 
 export interface MonsterStats extends CharacterStats {
-  hit_points: number;
-  armor_class: number;
+	hit_points: number;
+	armor_class: number;
 }
 
 export interface MoneyCount {
-  PP: number;
-  GP: number;
-  EP: number;
-  SP: number;
-  CP: number;
+	PP: number;
+	GP: number;
+	EP: number;
+	SP: number;
+	CP: number;
 }
 
 export interface ItemLoot {
-		item_id: string;
-		loot_chance: number; // 0..1
-	}
+	item_id: string;
+	loot_chance: number; // 0..1
+}
 
 export interface MonsterLoot {
-  xp: number;
-  items?: ItemLoot[];
-  money?: MoneyCount;
+	xp: number;
+	items?: ItemLoot[];
+	money?: MoneyCount;
 }
 
 export interface Monster {
-  id?: string;
-  name: string;
-  monster_stats: MonsterStats;
-  loot: MonsterLoot;
-  attacks: Attack[];
-  damage_modifiers: DamageModifier[];
+	id?: string;
+	name: string;
+	monster_stats: MonsterStats;
+	loot: MonsterLoot;
+	attacks: Attack[];
+	damage_modifiers: DamageModifier[];
 }
-
 
 // Adventure types
 export interface Adventure {
-  id: string;
-  title: string;
-  description: string;
-  image?: string;
-  level: number;
-  first_step_id: string;
+	id: string;
+	title: string;
+	description: string;
+	image?: string;
+	level: number;
+	first_step_id: string;
 }
 
 export type AdventureCheckpointStatus = "Active" | "Completed";
 
 export interface AdventureCheckpoint {
-  wallet_pubkey: string;
-  character_id: string;
-  adventure_id: string;
-  current_step_id: string;
-  adventure_seed_hash: string;
-  seed_salt_hash: string;
-  adventure_path_hash: string;
-  adventure_version_hash: string;
-  save_revision: number;
-  status: AdventureCheckpointStatus;
-  started_at: string;
-  updated_at: string;
-  completed_at: string | null;
+	wallet_pubkey: string;
+	character_id: string;
+	adventure_id: string;
+	current_step_id: string;
+	adventure_seed_hash: string;
+	seed_salt_hash: string;
+	adventure_path_hash: string;
+	adventure_version_hash: string;
+	save_revision: number;
+	status: AdventureCheckpointStatus;
+	started_at: string;
+	updated_at: string;
+	completed_at: string | null;
 }
 
 export interface AdventureCheckpointIdentity {
-  wallet_pubkey: string;
-  character_id: string;
+	wallet_pubkey: string;
+	character_id: string;
 }
 
 export interface StartAdventureCheckpointInput
-  extends AdventureCheckpointIdentity {
-  restart?: boolean;
+	extends AdventureCheckpointIdentity {
+	restart?: boolean;
 }
 
 export interface SaveAdventureCheckpointInput
-  extends AdventureCheckpointIdentity {
-  current_step_id: string;
+	extends AdventureCheckpointIdentity {
+	current_step_id: string;
 }
 
 export type CompleteAdventureCheckpointInput = AdventureCheckpointIdentity;
@@ -230,27 +229,27 @@ export type CompleteAdventureCheckpointInput = AdventureCheckpointIdentity;
 export type ResetAdventureCheckpointInput = AdventureCheckpointIdentity;
 
 export interface AdventureCheckpointResponse {
-  checkpoint: AdventureCheckpoint;
-  currentStep: AdventureStep;
-  compatible: true;
+	checkpoint: AdventureCheckpoint;
+	currentStep: AdventureStep;
+	compatible: true;
 }
 
 export interface IncompatibleAdventureCheckpointResponse {
-  checkpoint: AdventureCheckpoint;
-  currentStep: null;
-  compatible: false;
-  reason: "AdventureVersionChanged" | "StepNotFound";
+	checkpoint: AdventureCheckpoint;
+	currentStep: null;
+	compatible: false;
+	reason: "AdventureVersionChanged" | "StepNotFound";
 }
 
 export type CurrentAdventureCheckpointResponse =
-  | AdventureCheckpointResponse
-  | IncompatibleAdventureCheckpointResponse;
+	| AdventureCheckpointResponse
+	| IncompatibleAdventureCheckpointResponse;
 
 export interface DiceRollParams {
-  sides: number;
-  rolls: number;
-  success_floor: number;
-  bonus?: number;
+	sides: number;
+	rolls: number;
+	success_floor: number;
+	bonus?: number;
 }
 
 // Game types
@@ -265,81 +264,83 @@ export interface DiceRollParams {
  * the action is a failure. In the future, a failure shoumld imply a malus (health points or else)
  */
 export interface GameAction {
-  id: string;
-  title: string;
-  description: string;
-  success_next_step_id?: string;
-  failure_next_step_id?: string;
-  default_next_step_id?: string;
-  requirements?: {
-    stats?: Partial<CharacterStats>;
-    items?: string[];
-  };
-  dice_roll_params?: DiceRollParams;
+	id: string;
+	title: string;
+	description: string;
+	success_next_step_id?: string;
+	failure_next_step_id?: string;
+	default_next_step_id?: string;
+	// Must stay quite open
+	requirements?: {
+		stats?: Partial<CharacterStats>;
+		class?: CharacterClass;
+		items?: string[];
+	};
+	dice_roll_params?: DiceRollParams;
 }
 
 export interface AdventureStep {
-  id: string;
-  adventureId: string;
-  title: string;
-  description: string;
-  image?: string;
-  actions: GameAction[];
-  is_win_step?: boolean;
-  is_death_step?: boolean;
-  /** Present when the step is a fight; `monster_id` is a monster nano uid. */
-  combat?: { monster_id: string };
+	id: string;
+	adventureId: string;
+	title: string;
+	description: string;
+	image?: string;
+	actions: GameAction[];
+	is_win_step?: boolean;
+	is_death_step?: boolean;
+	/** Present when the step is a fight; `monster_id` is a monster nano uid. */
+	combat?: { monster_id: string };
 }
 
 export interface DiceResult {
-  raw_result: number;
-  bonus: number;
-  success: boolean;
-  critical_success: boolean;
-  critical_failure: boolean;
+	raw_result: number;
+	bonus: number;
+	success: boolean;
+	critical_success: boolean;
+	critical_failure: boolean;
 }
 
 // Combat types
 export interface CombatMonsterPreview {
-  id: string;
-  name: string;
-  ac: number;
-  hit_points: number;
-  attacks: Attack[];
-  loot: MonsterLoot;
+	id: string;
+	name: string;
+	ac: number;
+	hit_points: number;
+	attacks: Attack[];
+	loot: MonsterLoot;
 }
 
 export interface PlayerAttackDamage {
-  die: DiceType;
-  num_die: number;
-  damage_bonus?: number;
+	die: DiceType;
+	num_die: number;
+	damage_bonus?: number;
 }
 
 export interface PlayerAttackOption {
-  id: string;
-  label: string;
-  /** Attack bonus; the UI shows `d20 + to_hit` against the target AC. */
-  to_hit: number;
-  damages: PlayerAttackDamage[];
+	id: string;
+	label: string;
+	/** Attack bonus; the UI shows `d20 + to_hit` against the target AC. */
+	to_hit: number;
+	damages: PlayerAttackDamage[];
 }
 
 export interface EncounterResponse {
-  encounter_id: string;
-  nonce: string;
-  expiry: number;
-  /** Base64 signed `EncounterTicket`. */
-  ticket: string;
-  /** Base64 attester signature. */
-  signature: string;
-  playerAttacks: PlayerAttackOption[];
-  monster: CombatMonsterPreview;
+	encounter_id: string;
+	nonce: string;
+	expiry: number;
+	/** Base64 signed `EncounterTicket`. */
+	ticket: string;
+	/** Base64 attester signature. */
+	signature: string;
+	playerAttacks: PlayerAttackOption[];
+	monster: CombatMonsterPreview;
 }
 
 export interface RoundPayloadResponse {
-  round: number;
-  expiry: number;
-  /** Base64 signed `RoundPayload`. */
-  payload: string;
-  /** Base64 attester signature. */
-  signature: string;
+	round: number;
+	expiry: number;
+	/** Base64 signed `RoundPayload`. */
+	payload: string;
+	/** Base64 attester signature. */
+	signature: string;
 }
