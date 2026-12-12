@@ -61,13 +61,29 @@ export function mainHandAttack(character: OnChainCharacter): AttackProfile {
 export type PlayerAttackOption = {
 	id: string;
 	label: string;
+	/** Attack bonus; the UI shows `d20 + to_hit` against the target AC. */
+	to_hit: number;
+	damages: AttackProfile["damages"];
 };
 
-/** Attacks the UI may offer. The backend re-validates every request. */
+/**
+ * Attacks the UI may offer, with their profile so the client can show the real
+ * numbers without duplicating the class tables. The backend re-validates every
+ * request.
+ */
 export function listPlayerAttacks(
-	_character: OnChainCharacter
+	character: OnChainCharacter
 ): PlayerAttackOption[] {
-	return [{ id: MAIN_HAND_ATTACK_ID, label: "Main hand" }];
+	const attack = mainHandAttack(character);
+
+	return [
+		{
+			id: MAIN_HAND_ATTACK_ID,
+			label: "Main hand",
+			to_hit: attack.to_hit ?? 0,
+			damages: attack.damages,
+		},
+	];
 }
 
 export function getPlayerAttack(
