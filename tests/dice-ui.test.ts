@@ -1,8 +1,11 @@
 import { expect } from "chai";
 
 import {
+  DiceType,
   getDiceDefinition,
+  getDicePieces,
   getTargetRotation,
+  getTargetRotations,
   isSupportedDiceSides,
 } from "../src/lib/diceGeometry";
 import {
@@ -17,8 +20,39 @@ describe("dice UI helpers", () => {
     expect(isSupportedDiceSides(2)).to.equal(true);
     expect(isSupportedDiceSides(4)).to.equal(true);
     expect(isSupportedDiceSides(6)).to.equal(true);
+    expect(isSupportedDiceSides(8)).to.equal(true);
+    expect(isSupportedDiceSides(10)).to.equal(true);
+    expect(isSupportedDiceSides(12)).to.equal(true);
     expect(isSupportedDiceSides(20)).to.equal(true);
-    expect(isSupportedDiceSides(8)).to.equal(false);
+    expect(isSupportedDiceSides(100)).to.equal(true);
+    expect(isSupportedDiceSides(3)).to.equal(false);
+  });
+
+  it("renders D100 as two d10 pieces split into tens and units", () => {
+    const pieces = getDicePieces(DiceType.D100);
+
+    expect(pieces).to.have.length(2);
+    expect(pieces.every((piece) => piece.die === DiceType.D10)).to.equal(true);
+    expect(pieces[0].labelMultiplier).to.equal(10);
+    expect(pieces[1].labelMultiplier).to.equal(1);
+
+    expect(getTargetRotations(DiceType.D100, 37)).to.deep.equal([
+      getTargetRotation(DiceType.D10, 3),
+      getTargetRotation(DiceType.D10, 7),
+    ]);
+    expect(getTargetRotations(DiceType.D100, 100)).to.deep.equal([
+      getTargetRotation(DiceType.D10, 0),
+      getTargetRotation(DiceType.D10, 0),
+    ]);
+  });
+
+  it("maps a standalone d10 roll (1..10) onto its 0..9 faces", () => {
+    expect(getTargetRotations(DiceType.D10, 10)).to.deep.equal([
+      getTargetRotation(DiceType.D10, 0),
+    ]);
+    expect(getTargetRotations(DiceType.D10, 7)).to.deep.equal([
+      getTargetRotation(DiceType.D10, 7),
+    ]);
   });
 
   it("provides deterministic landing rotations for every valid face", () => {
