@@ -8,13 +8,19 @@ import {
   getFaceCount,
   getFaceGroupUvBounds,
   getFaceLabelTransforms,
+  getFaceNumbers,
   getFaceMaterialIndex,
   getFaceNormalForMaterialIndex,
   getFaceNumberForMaterialIndex,
   getMaterialCount,
   getRotatedFaceNormal,
 } from "../src/lib/diceFaceGeometry";
-import { DiceType, getTargetRotation } from "../src/lib/diceGeometry";
+import {
+  DiceType,
+  getDicePieces,
+  getTargetRotation,
+  getTargetRotations,
+} from "../src/lib/diceGeometry";
 
 const expectNormalFacingCamera = (normal: THREE.Vector3): void => {
   expect(normal.x).to.be.closeTo(0, 0.02);
@@ -27,7 +33,11 @@ describe("dice face geometry", () => {
     expect(getMaterialCount(DiceType.D2)).to.equal(3);
     expect(getMaterialCount(DiceType.D4)).to.equal(4);
     expect(getMaterialCount(DiceType.D6)).to.equal(6);
+    expect(getMaterialCount(DiceType.D8)).to.equal(8);
+    expect(getMaterialCount(DiceType.D10)).to.equal(10);
+    expect(getMaterialCount(DiceType.D12)).to.equal(12);
     expect(getMaterialCount(DiceType.D20)).to.equal(20);
+    expect(getMaterialCount(DiceType.D100)).to.equal(10);
   });
 
   it("maps numbered faces to material indices and back for D6", () => {
@@ -45,11 +55,30 @@ describe("dice face geometry", () => {
   });
 
   it("creates grouped geometries for polyhedral dice", () => {
-    const d4 = createDiceGeometry(DiceType.D4);
-    const d20 = createDiceGeometry(DiceType.D20);
+    for (const diceType of [
+      DiceType.D4,
+      DiceType.D8,
+      DiceType.D10,
+      DiceType.D12,
+      DiceType.D20,
+    ]) {
+      const geometry = createDiceGeometry(diceType);
 
-    expect(d4.groups).to.have.length(getFaceCount(DiceType.D4));
-    expect(d20.groups).to.have.length(getFaceCount(DiceType.D20));
+      expect(geometry.groups).to.have.length(getFaceCount(diceType));
+      geometry.dispose();
+    }
+  });
+
+  it("slices one group per face for the multi-triangle dice", () => {
+    const d10 = createDiceGeometry(DiceType.D10);
+    const d12 = createDiceGeometry(DiceType.D12);
+
+    // A d10 kite is two triangles; a d12 pentagon is three.
+    expect(d10.groups.every((group) => group.count === 6)).to.equal(true);
+    expect(d12.groups.every((group) => group.count === 9)).to.equal(true);
+
+    d10.dispose();
+    d12.dispose();
   });
 
   it("keeps D6 face material indices aligned with landing rotations", () => {
@@ -65,12 +94,15 @@ describe("dice face geometry", () => {
       DiceType.D2,
       DiceType.D4,
       DiceType.D6,
+      DiceType.D8,
+      DiceType.D10,
+      DiceType.D12,
       DiceType.D20,
     ]) {
       const geometry = createDiceGeometry(diceType);
       const rotations = buildTargetRotationsFromGeometry(diceType);
 
-      for (let face = 1; face <= diceType; face += 1) {
+      for (const face of getFaceNumbers(diceType)) {
         const materialIndex = getFaceMaterialIndex(diceType, face);
         const localNormal = getFaceNormalForMaterialIndex(
           geometry,
@@ -92,10 +124,16 @@ describe("dice face geometry", () => {
   });
 
   it("maps planar UVs across each numbered polyhedral face", () => {
-    for (const diceType of [DiceType.D4, DiceType.D20]) {
+    for (const diceType of [
+      DiceType.D4,
+      DiceType.D8,
+      DiceType.D10,
+      DiceType.D12,
+      DiceType.D20,
+    ]) {
       const geometry = createDiceGeometry(diceType);
 
-      for (let face = 1; face <= diceType; face += 1) {
+      for (const face of getFaceNumbers(diceType)) {
         const materialIndex = getFaceMaterialIndex(diceType, face);
         const bounds = getFaceGroupUvBounds(geometry, materialIndex);
 
@@ -137,8 +175,60 @@ describe("dice face label transforms", () => {
       .have.length(4);
     expect(getFaceLabelTransforms(createDiceGeometry(DiceType.D6), DiceType.D6)).to
       .have.length(6);
+    expect(getFaceLabelTransforms(createDiceGeometry(DiceType.D8), DiceType.D8)).to
+      .have.length(8);
+    expect(getFaceLabelTransforms(createDiceGeometry(DiceType.D10), DiceType.D10)).to
+      .have.length(10);
+    expect(getFaceLabelTransforms(createDiceGeometry(DiceType.D12), DiceType.D12)).to
+      .have.length(12);
     expect(getFaceLabelTransforms(createDiceGeometry(DiceType.D20), DiceType.D20)).to
       .have.length(20);
+  });
+
+  it("labels D100 percentile pieces with tens and units", () => {
+    const geometry = createDiceGeometry(DiceType.D10);
+    const [tens, units] = getDicePieces(DiceType.D100);
+
+    const tensLabels = getFaceLabelTransforms(geometry, DiceType.D10, {
+      labelMultiplier: tens.labelMultiplier,
+      labelDigits: tens.labelDigits,
+    }).map((transform) => transform.label);
+    const unitsLabels = getFaceLabelTransforms(geometry, DiceType.D10, {
+      labelMultiplier: units.labelMultiplier,
+      labelDigits: units.labelDigits,
+    }).map((transform) => transform.label);
+
+    expect(tensLabels).to.deep.equal([
+      "00",
+      "10",
+      "20",
+      "30",
+      "40",
+      "50",
+      "60",
+      "70",
+      "80",
+      "90",
+    ]);
+    expect(unitsLabels).to.deep.equal([
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+    ]);
+
+    expect(getTargetRotations(DiceType.D100, 37)).to.deep.equal([
+      getTargetRotation(DiceType.D10, 3),
+      getTargetRotation(DiceType.D10, 7),
+    ]);
+
+    geometry.dispose();
   });
 
   it("places label centroids on the face plane slightly above the surface", () => {
