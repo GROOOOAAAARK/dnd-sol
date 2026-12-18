@@ -1,0 +1,31 @@
+{
+  "encounterTicket": {
+    "version": 1,
+    "character": "0707070707070707070707070707070707070707070707070707070707070707",
+    "encounterId": "42",
+    "monsterId": "gVJhLCg8hvsMR79w9lqf4",
+    "ac": 12,
+    "hitPoints": 58,
+    "nonce": "1000",
+    "expiry_hex": "0x6553f100",
+    "bytes": "0107070707070707070707070707070707070707070707070707070707070707072a0000000000000067564a684c4367386876734d52373977396c7166340c3a00e80300000000000000f1536500000000",
+    "digest": "93ce5799ee3f5c13a7fe2269e6fb8cf15da28850a220820ed5bae3ee3aadcca2"
+  },
+  "roundPayload": {
+    "version": 1,
+    "character": "0707070707070707070707070707070707070707070707070707070707070707",
+    "encounterId": "42",
+    "round": 1,
+    "player": {
+      "to_hit": 5,
+      "damages": [{ "die": 8, "num_die": 1, "damage_bonus": 0 }]
+    },
+    "monster": {
+      "to_hit": -3,
+      "damages": [{ "die": 6, "num_die": 2, "damage_bonus": 3 }]
+    },
+    "expiry_hex": "0x6553f100",
+    "bytes": "0107070707070707070707070707070707070707070707070707070707070707072a00000000000000010105010000000801000001fd010000000602030000f1536500000000",
+    "digest": "99d19fda5e9b07ad1a49eb80a9dc6fef48195cc3f358818af6b9f0d00e92eb11"
+  }
+}
