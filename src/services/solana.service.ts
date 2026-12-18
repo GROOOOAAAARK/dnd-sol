@@ -114,86 +114,88 @@ export function useSolanaService() {
 		return diceRollingStatePda;
 	};
 
-  const getSwitchboardContext = async () => {
-    if (!provider) {
-      throw new Error("Wallet not connected")
-    }
+	const getSwitchboardContext = async () => {
+		if (!provider) {
+			throw new Error("Wallet not connected");
+		}
 
-    let switchboardProgramId: PublicKey
-    let queue: PublicKey
-    let randomnessGatewayUrl: string | undefined
+		let switchboardProgramId: PublicKey;
+		let queue: PublicKey;
+		let randomnessGatewayUrl: string | undefined;
 
-    switchboardProgramId = process.env.NEXT_PUBLIC_SWITCHBOARD_PROGRAM_ADDRESS
-      ? new PublicKey(process.env.NEXT_PUBLIC_SWITCHBOARD_PROGRAM_ADDRESS)
-      : await switchboard.getProgramId(connection)
-    queue = process.env.NEXT_PUBLIC_SWITCHBOARD_QUEUE_ADDRESS
-      ? new PublicKey(process.env.NEXT_PUBLIC_SWITCHBOARD_QUEUE_ADDRESS)
-      : switchboard.ON_DEMAND_DEVNET_QUEUE
-    randomnessGatewayUrl = process.env.NEXT_PUBLIC_SWITCHBOARD_CROSSBAR_URL
+		switchboardProgramId = process.env.NEXT_PUBLIC_SWITCHBOARD_PROGRAM_ADDRESS
+			? new PublicKey(process.env.NEXT_PUBLIC_SWITCHBOARD_PROGRAM_ADDRESS)
+			: await switchboard.getProgramId(connection);
+		queue = process.env.NEXT_PUBLIC_SWITCHBOARD_QUEUE_ADDRESS
+			? new PublicKey(process.env.NEXT_PUBLIC_SWITCHBOARD_QUEUE_ADDRESS)
+			: switchboard.ON_DEMAND_DEVNET_QUEUE;
+		randomnessGatewayUrl = process.env.NEXT_PUBLIC_SWITCHBOARD_CROSSBAR_URL;
 
-    const switchboardProgram = await switchboard.AnchorUtils.loadProgramFromProvider(
-      provider,
-      switchboardProgramId,
-    )
+		const switchboardProgram =
+			await switchboard.AnchorUtils.loadProgramFromProvider(
+				provider,
+				switchboardProgramId,
+			);
 
-    return {
-      Randomness: switchboard.Randomness,
-      queue,
-      switchboardProgram,
-      randomnessGatewayUrl,
-    }
-  }
+		return {
+			Randomness: switchboard.Randomness,
+			queue,
+			switchboardProgram,
+			randomnessGatewayUrl,
+		};
+	};
 
-  const buildRevealRandomnessIx = async (
-    randomness: switchboard.Randomness,
-    payer: PublicKey,
-    randomnessGatewayUrl?: string,
-  ) => {
-    if (!randomnessGatewayUrl) {
-      return randomness.revealIx(payer)
-    }
+	const buildRevealRandomnessIx = async (
+		randomness: switchboard.Randomness,
+		payer: PublicKey,
+		randomnessGatewayUrl?: string,
+	) => {
+		if (!randomnessGatewayUrl) {
+			return randomness.revealIx(payer);
+		}
 
-    const data = await randomness.loadData()
-    const gateway = new switchboard.Gateway(randomnessGatewayUrl)
-    const gatewayRevealResponse = await gateway.fetchRandomnessReveal({
-      randomnessAccount: randomness.pubkey,
-      slothash: bs58.encode(data.seedSlothash),
-      slot: data.seedSlot.toNumber(),
-      rpc: connection.rpcEndpoint,
-    })
-    const stats = PublicKey.findProgramAddressSync(
-      [Buffer.from("OracleRandomnessStats"), data.oracle.toBuffer()],
-      randomness.program.programId,
-    )[0]
+		const data = await randomness.loadData();
+		const gateway = new switchboard.Gateway(randomnessGatewayUrl);
+		const gatewayRevealResponse = await gateway.fetchRandomnessReveal({
+			randomnessAccount: randomness.pubkey,
+			slothash: bs58.encode(data.seedSlothash),
+			slot: data.seedSlot.toNumber(),
+			rpc: connection.rpcEndpoint,
+		});
+		const stats = PublicKey.findProgramAddressSync(
+			[Buffer.from("OracleRandomnessStats"), data.oracle.toBuffer()],
+			randomness.program.programId,
+		)[0];
 
-    return randomness.program.instruction.randomnessReveal(
-      {
-        signature: Buffer.from(gatewayRevealResponse.signature, "base64"),
-        recoveryId: gatewayRevealResponse.recovery_id,
-        value: gatewayRevealResponse.value,
-      },
-      {
-        accounts: {
-          randomness: randomness.pubkey,
-          oracle: data.oracle,
-          queue: data.queue,
-          stats,
-          authority: data.authority,
-          payer,
-          recentSlothashes: switchboard.SPL_SYSVAR_SLOT_HASHES_ID,
-          systemProgram: SystemProgram.programId,
-          rewardEscrow: switchboard.getAssociatedTokenAddressSync(
-            switchboard.SOL_NATIVE_MINT,
-            randomness.pubkey,
-          ),
-          tokenProgram: switchboard.SPL_TOKEN_PROGRAM_ID,
-          associatedTokenProgram: switchboard.SPL_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID,
-          wrappedSolMint: switchboard.SOL_NATIVE_MINT,
-          programState: switchboard.State.keyFromSeed(randomness.program),
-        },
-      },
-    )
-  }
+		return randomness.program.instruction.randomnessReveal(
+			{
+				signature: Buffer.from(gatewayRevealResponse.signature, "base64"),
+				recoveryId: gatewayRevealResponse.recovery_id,
+				value: gatewayRevealResponse.value,
+			},
+			{
+				accounts: {
+					randomness: randomness.pubkey,
+					oracle: data.oracle,
+					queue: data.queue,
+					stats,
+					authority: data.authority,
+					payer,
+					recentSlothashes: switchboard.SPL_SYSVAR_SLOT_HASHES_ID,
+					systemProgram: SystemProgram.programId,
+					rewardEscrow: switchboard.getAssociatedTokenAddressSync(
+						switchboard.SOL_NATIVE_MINT,
+						randomness.pubkey,
+					),
+					tokenProgram: switchboard.SPL_TOKEN_PROGRAM_ID,
+					associatedTokenProgram:
+						switchboard.SPL_ASSOCIATED_TOKEN_ACCOUNT_PROGRAM_ID,
+					wrappedSolMint: switchboard.SOL_NATIVE_MINT,
+					programState: switchboard.State.keyFromSeed(randomness.program),
+				},
+			},
+		);
+	};
 
 	const persistRandomnessAccount = (
 		characterId: string,
@@ -348,31 +350,36 @@ export function useSolanaService() {
 			return;
 		}
 
-    const { Randomness, queue, switchboardProgram } = await getSwitchboardContext()
-    const [randomness, randomnessKeypair, randomnessIxs] = await Randomness.createAndCommitIxs(
-      switchboardProgram,
-      queue,
-      wallet.publicKey,
-    )
+		const { Randomness, queue, switchboardProgram } =
+			await getSwitchboardContext();
+		const [randomness, randomnessKeypair, randomnessIxs] =
+			await Randomness.createAndCommitIxs(
+				switchboardProgram,
+				queue,
+				wallet.publicKey,
+			);
 
-    const actionIx = await program.methods
-      .doAction(diceSize, successFloor, bonus)
-      .accounts({
-        player: wallet.publicKey,
-        character: new PublicKey(selectedCharacter.id),
-        diceRollingState: diceRollingStatePda,
-        randomnessAccountData: randomness.pubkey,
-        diceRollingProgram: diceRollingProgramId,
-      })
-      .instruction()
+		const actionIx = await program.methods
+			.doAction(diceSize, successFloor, bonus)
+			.accounts({
+				player: wallet.publicKey,
+				character: new PublicKey(selectedCharacter.id),
+				diceRollingState: diceRollingStatePda,
+				randomnessAccountData: randomness.pubkey,
+				diceRollingProgram: diceRollingProgramId,
+			})
+			.instruction();
 
-    await provider.sendAndConfirm(
-      new Transaction().add(...randomnessIxs, actionIx),
-      [randomnessKeypair],
-    )
+		await provider.sendAndConfirm(
+			new Transaction().add(...randomnessIxs, actionIx),
+			[randomnessKeypair],
+		);
 
-    persistRandomnessAccount(selectedCharacter.id, randomness.pubkey.toBase58())
-  }
+		persistRandomnessAccount(
+			selectedCharacter.id,
+			randomness.pubkey.toBase58(),
+		);
+	};
 
 	const parseReturnFromTx = async <T>(
 		signature: string,
@@ -436,24 +443,27 @@ export function useSolanaService() {
 		diceRollingProgram: diceRollingProgramId,
 	});
 
-    const diceAccountInfo = await connection.getAccountInfo(diceRollingStatePda, "confirmed")
-    if (!diceAccountInfo) {
-      console.debug("[dice] PDA not found for debug decode after reveal")
-      return
-    }
+	const logDiceRollingStateDebug = async (
+		diceRollingStatePda: PublicKey,
+		instructionResult: DiceResult,
+	) => {
+		if (process.env.NODE_ENV === "production") {
+			return;
+		}
 
-    const pdaResult = decodeDiceRollingState(diceAccountInfo.data)
-    console.debug("[dice] reveal instruction result:", instructionResult)
-    console.debug("[dice] PDA decoded state:", pdaResult)
-  }
+		const diceAccountInfo = await connection.getAccountInfo(
+			diceRollingStatePda,
+			"confirmed",
+		);
+		if (!diceAccountInfo) {
+			console.debug("[dice] PDA not found for debug decode after reveal");
+			return;
+		}
 
-  const revealActionResult = async (diceSize: number): Promise<DiceResult> => {
-    if (!wallet || !program || !diceRollProgram || !provider) {
-      throw new Error("Wallet not connected")
-    }
-    if (!selectedCharacter?.id) {
-      throw new Error("No selected character")
-    }
+		const pdaResult = decodeDiceRollingState(diceAccountInfo.data);
+		console.debug("[dice] reveal instruction result:", instructionResult);
+		console.debug("[dice] PDA decoded state:", pdaResult);
+	};
 
 	const revealActionResult = async (diceSize: number): Promise<DiceResult> => {
 		if (!wallet || !program || !diceRollProgram || !provider) {
