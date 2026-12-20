@@ -56,6 +56,21 @@ export interface Attack {
 	to_hit?: number;
 }
 
+/**
+ * A cantrip attack spell (`AttackType.Spell`). The class list gates who may
+ * cast it; the backend resolves `damage_type` against the target's
+ * `damage_modifiers` into an on-chain damage multiplier.
+ */
+export interface Spell {
+	id: string;
+	name: string;
+	/** Caster classes that know this cantrip. */
+	classes: CharacterClassValue[];
+	damage_type: DamageType;
+	/** Base damage at level 1; cantrips scale with character level. */
+	dice_roll: DiceRollInfos;
+}
+
 // Character types
 export interface CharacterStats {
 	strength: number;
@@ -311,11 +326,14 @@ export interface PlayerAttackDamage {
 	die: DiceType;
 	num_die: number;
 	damage_bonus?: number;
+	/** Present for spells; used to label the elemental type in the UI. */
+	damage_type?: DamageType;
 }
 
 export interface PlayerAttackOption {
 	id: string;
 	label: string;
+	type: AttackType;
 	/** Attack bonus; the UI shows `d20 + to_hit` against the target AC. */
 	to_hit: number;
 	damages: PlayerAttackDamage[];
