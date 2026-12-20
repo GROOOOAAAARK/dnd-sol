@@ -1,4 +1,4 @@
-import type { Attack, Monster } from "@/models/types";
+import type { Attack, DamageModifier, Monster } from "@/models/types";
 import {
 	encodeEncounterTicket,
 	encodeRoundPayload,
@@ -11,22 +11,32 @@ import type {
 	SignedEncounterTicket,
 	SignedRoundPayload,
 } from "@/server/attestation/types";
+import { resolveDamageMultiplier } from "@/server/content/damage";
 
-/** Content `Attack` → on-chain `AttackProfile`. */
-export function contentAttackToProfile(attack: Attack): AttackProfile {
+/**
+ * Content `Attack` → on-chain `AttackProfile`. Each group's `damage_multiplier`
+ * is resolved against the *target's* modifiers (default: neutral) — the damage
+ * type itself never goes on-chain.
+ */
+export function contentAttackToProfile(
+	attack: Attack,
+	modifiers: DamageModifier[] = [],
+): AttackProfile {
 	return {
 		to_hit: attack.to_hit,
-		damages: attack.damages.map(({ dice_roll, damage_bonus }) => ({
+		damages: attack.damages.map(({ dice_roll, damage_bonus, damage_type }) => ({
 			die: dice_roll.die,
 			num_die: dice_roll.num_die,
 			damage_bonus: damage_bonus ?? 0,
+			damage_multiplier: resolveDamageMultiplier(damage_type, modifiers),
 		})),
 	};
 }
 
 /**
  * The monster resolves a single attack per round. Content may list more; the
- * backend picks the first for now.
+ * backend picks the first for now. Players carry no `damage_modifiers` yet, so
+ * the monster's groups resolve to neutral.
  * shortcut: first monster attack only, add AI/rotation when content needs it.
  */
 export function monsterToAttackProfile(monster: Monster): AttackProfile {

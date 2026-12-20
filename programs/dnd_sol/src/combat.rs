@@ -38,11 +38,17 @@ pub enum CombatStatus {
 
 /// One damage group of an attack, e.g. `2d8+3`. Mirrors the TS `Damage`:
 /// `damage_type` is omitted on-chain (damage types/resistances are deferred).
+///
+/// `damage_multiplier` is the *resolved* elemental effect, in percent: the
+/// backend matches the group's `damage_type` against the target's resistances
+/// off-chain and signs the result (`0` immune, `50` resistant, `100` neutral,
+/// `200` vulnerable). The program only applies the number.
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, PartialEq, Eq)]
 pub struct DamageRoll {
     pub die: u8,
     pub num_die: u8,
     pub damage_bonus: i16,
+    pub damage_multiplier: u16,
 }
 
 /// Shared attack shape for the player and the monster. `to_hit` is the
@@ -233,22 +239,37 @@ fn hit(roll: u8, bonus: i16, target_ac: u8) -> bool {
     }
 }
 
+/// Sum of every damage group, each scaled by its resolved `damage_multiplier`
+/// (`group * percent / 100`, floored, never negative). Crit and the min-1
+/// guarantee are applied by the caller.
 fn attack_damage<F: Fn(u8, u8, u8) -> u8>(
     attack: &Attack,
     die_value: F,
     dice_out: &mut Vec<u8>,
-) -> u16 {
-    let mut total: i16 = 0;
+) -> i16 {
+    let mut total: i32 = 0;
     for (roll_index, roll) in attack.damages.iter().enumerate() {
-        let mut group_total: i16 = roll.damage_bonus;
+        let mut group_total: i32 = roll.damage_bonus as i32;
         for die_index in 0..roll.num_die {
             let value = die_value(roll_index as u8, die_index, roll.die);
             dice_out.push(value);
-            group_total += value as i16;
+            group_total += value as i32;
         }
-        total += group_total;
+        total += group_total.max(0) * roll.damage_multiplier as i32 / 100;
     }
-    total.max(1) as u16
+    total as i16
+}
+
+/// A connected hit always deals at least 1, *unless* the target is fully immune
+/// to every damage group (all multipliers `0`), which deals 0.
+fn minimum_damage(total: i16, attack: &Attack) -> u16 {
+    let any_nonzero = attack.damages.iter().any(|roll| roll.damage_multiplier > 0);
+
+    if total <= 0 && any_nonzero {
+        1
+    } else {
+        total.max(0) as u16
+    }
 }
 
 pub fn resolve_round(input: RoundInput) -> RoundOutcome {
@@ -277,8 +298,8 @@ pub fn resolve_round(input: RoundInput) -> RoundOutcome {
             },
             &mut player_damage_dice,
         );
-        // nat 20 doubles the damage dice; modeled as a doubled total.
-        base * if player_crit { 2 } else { 1 }
+        // nat 20 doubles the damage dice; the min-1/immunity rule applies after.
+        minimum_damage(base * if player_crit { 2 } else { 1 }, input.player)
     } else {
         0
     };
@@ -305,22 +326,25 @@ pub fn resolve_round(input: RoundInput) -> RoundOutcome {
     );
     let mut monster_damage_dice: Vec<u8> = Vec::new();
     let monster_damages = if monster_hit_success {
-        attack_damage(
+        minimum_damage(
+            attack_damage(
+                input.monster,
+                |roll_index, die_index, die| {
+                    derive_die(
+                        Sender::Monster,
+                        RollType::Damage,
+                        &input.raw,
+                        input.encounter_id,
+                        input.round,
+                        roll_index,
+                        die_index,
+                        die,
+                        None,
+                    )
+                },
+                &mut monster_damage_dice,
+            ),
             input.monster,
-            |roll_index, die_index, die| {
-                derive_die(
-                    Sender::Monster,
-                    RollType::Damage,
-                    &input.raw,
-                    input.encounter_id,
-                    input.round,
-                    roll_index,
-                    die_index,
-                    die,
-                    None,
-                )
-            },
-            &mut monster_damage_dice,
         )
     } else {
         0
@@ -381,12 +405,23 @@ mod tests {
     }
 
     fn attack(to_hit: Option<i8>, die: u8, num_die: u8, damage_bonus: i16) -> Attack {
+        attack_with_multiplier(to_hit, die, num_die, damage_bonus, 100)
+    }
+
+    fn attack_with_multiplier(
+        to_hit: Option<i8>,
+        die: u8,
+        num_die: u8,
+        damage_bonus: i16,
+        damage_multiplier: u16,
+    ) -> Attack {
         Attack {
             to_hit,
             damages: vec![DamageRoll {
                 die,
                 num_die,
                 damage_bonus,
+                damage_multiplier,
             }],
         }
     }
@@ -657,5 +692,60 @@ mod tests {
         input.raw = raw_where(|d20| d20 != 1);
         let outcome = resolve_round(input);
         assert_eq!(outcome.status, CombatStatus::Draw);
+    }
+
+    #[test]
+    fn full_immunity_deals_zero_even_on_crit() {
+        let player = attack_with_multiplier(Some(100), 8, 1, 0, 0);
+        let monster = attack(Some(-100), 6, 1, 0);
+        let mut input = round_input(&player, &monster);
+        input.player_d20 = 20; // a crit still cannot scratch a fully immune target
+        let outcome = resolve_round(input);
+        assert!(outcome.result.player_hit_success);
+        assert!(outcome.result.player_crit);
+        assert_eq!(outcome.result.player_damages, 0);
+    }
+
+    #[test]
+    fn resistance_halves_damage_floored_with_min_one() {
+        let player = attack_with_multiplier(Some(100), 8, 1, 0, 50);
+        let monster = attack(Some(-100), 6, 1, 0);
+        let mut input = round_input(&player, &monster);
+        input.player_d20 = 10;
+        let base = derive_die(
+            Sender::Player,
+            RollType::Damage,
+            &input.raw,
+            input.encounter_id,
+            input.round,
+            0,
+            0,
+            8,
+            Some(&input.character),
+        );
+        let outcome = resolve_round(input);
+        // A resisted 1 floors to 0, then the min-1 guarantee bumps it back to 1.
+        assert_eq!(outcome.result.player_damages, (base as u16 / 2).max(1));
+    }
+
+    #[test]
+    fn vulnerability_doubles_damage() {
+        let player = attack_with_multiplier(Some(100), 8, 1, 0, 200);
+        let monster = attack(Some(-100), 6, 1, 0);
+        let mut input = round_input(&player, &monster);
+        input.player_d20 = 10;
+        let base = derive_die(
+            Sender::Player,
+            RollType::Damage,
+            &input.raw,
+            input.encounter_id,
+            input.round,
+            0,
+            0,
+            8,
+            Some(&input.character),
+        );
+        let outcome = resolve_round(input);
+        assert_eq!(outcome.result.player_damages, base as u16 * 2);
     }
 }

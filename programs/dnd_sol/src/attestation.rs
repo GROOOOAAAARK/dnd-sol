@@ -11,6 +11,8 @@ pub const TICKET_VERSION: u8 = 1;
 /// Bounds kept so a payload cannot blow up the per-round lane derivation.
 pub const MAX_DAMAGE_GROUPS: usize = 4;
 pub const MAX_DICE_PER_ROLL_GROUP: usize = 12;
+/// Highest resolved damage multiplier (percent): `200` = vulnerable. `0` = immune.
+pub const MAX_DAMAGE_MULTIPLIER: u16 = 200;
 
 /// Signed once per fight (at `start_combat`): fight identity only.
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, PartialEq, Eq)]
@@ -53,6 +55,10 @@ fn validate_attack(attack: &Attack) -> Result<()> {
     for roll in &attack.damages {
         require!(
             roll.num_die as usize <= MAX_DICE_PER_ROLL_GROUP && roll.die >= 2,
+            ErrorCodes::EncounterTicketTooLarge
+        );
+        require!(
+            roll.damage_multiplier <= MAX_DAMAGE_MULTIPLIER,
             ErrorCodes::EncounterTicketTooLarge
         );
     }
@@ -162,6 +168,7 @@ mod tests {
                     die: 8,
                     num_die: 1,
                     damage_bonus: 0,
+                    damage_multiplier: 100,
                 }],
             },
             monster: Attack {
@@ -170,15 +177,13 @@ mod tests {
                     die: 6,
                     num_die: 2,
                     damage_bonus: 3,
+                    damage_multiplier: 100,
                 }],
             },
             expiry: 1_700_000_000,
         };
         let bytes = borsh::to_vec(&payload).unwrap();
-        assert_eq!(
-            borsh::from_slice::<RoundPayload>(&bytes).unwrap(),
-            payload
-        );
+        assert_eq!(borsh::from_slice::<RoundPayload>(&bytes).unwrap(), payload);
     }
 
     #[test]
@@ -229,6 +234,7 @@ mod tests {
                     die: 8,
                     num_die: 1,
                     damage_bonus: 0,
+                    damage_multiplier: 100,
                 }],
             },
             monster: Attack {
@@ -237,6 +243,7 @@ mod tests {
                     die: 6,
                     num_die: 2,
                     damage_bonus: 3,
+                    damage_multiplier: 100,
                 }],
             },
             expiry: 1_700_000_000,
@@ -251,8 +258,7 @@ mod tests {
     /// same messages. The fixture is shared at `tests/fixtures/`.
     #[test]
     fn golden_vector_matches_fixture() {
-        const FIXTURE: &str =
-            include_str!("../../../tests/fixtures/encounter-ticket-golden.json");
+        const FIXTURE: &str = include_str!("../../../tests/fixtures/encounter-ticket-golden.json");
 
         let encounter = borsh::to_vec(&golden_encounter_ticket()).unwrap();
         let encounter_digest = keccak::hash(&encounter).to_bytes();
@@ -269,11 +275,11 @@ mod tests {
         let round_digest = keccak::hash(&round).to_bytes();
         assert_eq!(
             to_hex(&round),
-            "0107070707070707070707070707070707070707070707070707070707070707072a00000000000000010105010000000801000001fd010000000602030000f1536500000000"
+            "0107070707070707070707070707070707070707070707070707070707070707072a000000000000000101050100000008010000640001fd0100000006020300640000f1536500000000"
         );
         assert_eq!(
             to_hex(&round_digest),
-            "99d19fda5e9b07ad1a49eb80a9dc6fef48195cc3f358818af6b9f0d00e92eb11"
+            "7860d06a6db5dca053cc640f0b8f95591ce1ca48038e373c42f0cfd6c24eff21"
         );
 
         // Guard against the fixture drifting from the constants above.

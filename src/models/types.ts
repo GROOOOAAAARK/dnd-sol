@@ -17,15 +17,12 @@ export enum DamageType {
 	Thunder = "thunder",
 }
 
-// Materializing resistances and weaknesses; this modifier will apply on damages
+// 5e-pure damage tiers. The value is the multiplier applied to damage of the
+// listed types (a group not listed is neutral, i.e. 1).
 export enum DamageModifierType {
 	Immunity = 0,
-	VeryLow = 0.5,
-	Low = 0.75,
-	// Default value => Neutral
-	Neutral = 1,
-	High = 1.5,
-	VeryHigh = 2,
+	Resistance = 0.5,
+	Vulnerable = 2,
 }
 
 export interface DamageModifier {
