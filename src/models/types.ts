@@ -17,15 +17,12 @@ export enum DamageType {
 	Thunder = "thunder",
 }
 
-// Materializing resistances and weaknesses; this modifier will apply on damages
+// 5e-pure damage tiers. The value is the multiplier applied to damage of the
+// listed types (a group not listed is neutral, i.e. 1).
 export enum DamageModifierType {
 	Immunity = 0,
-	VeryLow = 0.5,
-	Low = 0.75,
-	// Default value => Neutral
-	Neutral = 1,
-	High = 1.5,
-	VeryHigh = 2,
+	Resistance = 0.5,
+	Vulnerable = 2,
 }
 
 export interface DamageModifier {
@@ -57,6 +54,21 @@ export interface Attack {
 	type: AttackType;
 	/** Attack-roll bonus added to the d20 (the `+5` of `+5 (2d8+3)`). */
 	to_hit?: number;
+}
+
+/**
+ * A cantrip attack spell (`AttackType.Spell`). The class list gates who may
+ * cast it; the backend resolves `damage_type` against the target's
+ * `damage_modifiers` into an on-chain damage multiplier.
+ */
+export interface Spell {
+	id: string;
+	name: string;
+	/** Caster classes that know this cantrip. */
+	classes: CharacterClassValue[];
+	damage_type: DamageType;
+	/** Base damage at level 1; cantrips scale with character level. */
+	dice_roll: DiceRollInfos;
 }
 
 // Character types
@@ -314,11 +326,14 @@ export interface PlayerAttackDamage {
 	die: DiceType;
 	num_die: number;
 	damage_bonus?: number;
+	/** Present for spells; used to label the elemental type in the UI. */
+	damage_type?: DamageType;
 }
 
 export interface PlayerAttackOption {
 	id: string;
 	label: string;
+	type: AttackType;
 	/** Attack bonus; the UI shows `d20 + to_hit` against the target AC. */
 	to_hit: number;
 	damages: PlayerAttackDamage[];

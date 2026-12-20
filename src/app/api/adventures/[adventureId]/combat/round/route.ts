@@ -109,7 +109,11 @@ export async function POST(
 		return badRequest("Character account not found");
 	}
 
-	const playerAttack = getPlayerAttack(body.attackId, character);
+	const playerAttack = getPlayerAttack(
+		body.attackId,
+		character,
+		monster.damage_modifiers,
+	);
 
 	if (!playerAttack) {
 		return NextResponse.json(

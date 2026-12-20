@@ -14,12 +14,19 @@ export const MONSTER_ID_LEN = 21;
 /** Must match the Rust `validate_limits` caps. */
 export const MAX_DAMAGE_GROUPS = 4;
 export const MAX_DICE_PER_GROUP = 12;
+/** Highest resolved damage multiplier (percent): `200` = vulnerable. */
+export const MAX_DAMAGE_MULTIPLIER = 200;
 
-/** Mirrors Rust `DamageRoll`. `damage_type` is intentionally absent on-chain. */
+/**
+ * Mirrors Rust `DamageRoll`. `damage_type` is intentionally absent on-chain;
+ * `damage_multiplier` is the resolved elemental effect in percent (`0` immune,
+ * `50` resistant, `100` neutral, `200` vulnerable).
+ */
 export type DamageRoll = {
 	die: number;
 	num_die: number;
 	damage_bonus: number;
+	damage_multiplier: number;
 };
 
 /**

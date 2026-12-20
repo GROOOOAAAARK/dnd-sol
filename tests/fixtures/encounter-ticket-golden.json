@@ -18,14 +18,18 @@
     "round": 1,
     "player": {
       "to_hit": 5,
-      "damages": [{ "die": 8, "num_die": 1, "damage_bonus": 0 }]
+      "damages": [
+        { "die": 8, "num_die": 1, "damage_bonus": 0, "damage_multiplier": 100 }
+      ]
     },
     "monster": {
       "to_hit": -3,
-      "damages": [{ "die": 6, "num_die": 2, "damage_bonus": 3 }]
+      "damages": [
+        { "die": 6, "num_die": 2, "damage_bonus": 3, "damage_multiplier": 100 }
+      ]
     },
     "expiry_hex": "0x6553f100",
-    "bytes": "0107070707070707070707070707070707070707070707070707070707070707072a00000000000000010105010000000801000001fd010000000602030000f1536500000000",
-    "digest": "99d19fda5e9b07ad1a49eb80a9dc6fef48195cc3f358818af6b9f0d00e92eb11"
+    "bytes": "0107070707070707070707070707070707070707070707070707070707070707072a000000000000000101050100000008010000640001fd0100000006020300640000f1536500000000",
+    "digest": "7860d06a6db5dca053cc640f0b8f95591ce1ca48038e373c42f0cfd6c24eff21"
   }
 }

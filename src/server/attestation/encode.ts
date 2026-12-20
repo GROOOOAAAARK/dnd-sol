@@ -4,6 +4,7 @@ import {
 	type AttackProfile,
 	type EncounterTicketInput,
 	MAX_DAMAGE_GROUPS,
+	MAX_DAMAGE_MULTIPLIER,
 	MAX_DICE_PER_GROUP,
 	MONSTER_ID_LEN,
 	type RoundPayloadInput,
@@ -106,6 +107,12 @@ function assertAttack(attack: AttackProfile) {
 				`invalid damage group die=${damage.die} num_die=${damage.num_die}`,
 			);
 		}
+
+		if (damage.damage_multiplier > MAX_DAMAGE_MULTIPLIER) {
+			throw new Error(
+				`damage multiplier out of range: ${damage.damage_multiplier}`,
+			);
+		}
 	}
 }
 
@@ -126,6 +133,7 @@ function writeAttack(writer: ByteWriter, attack: AttackProfile) {
 		writer.u8(damage.die);
 		writer.u8(damage.num_die);
 		writer.i16(damage.damage_bonus);
+		writer.u16(damage.damage_multiplier);
 	}
 }
 
