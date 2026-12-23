@@ -101,4 +101,44 @@ const Zombie: Monster = {
 	],
 };
 
-export { Mimic, Zombie };
+const IceToad: Monster = {
+  name: "IceToad",
+  monster_stats: {
+    strength: 13,
+    dexterity: 10,
+    constitution: 14,
+    intelligence: 8,
+    wisdom: 10,
+    charisma: 6,
+    hit_points: 32,
+    armor_class: 12,
+  },
+  loot: {
+    xp: 200,
+  },
+  attacks: [
+  		{
+			name: "Melee",
+			type: AttackType.Melee,
+			to_hit: 4,
+			damages: [
+				{
+					damage_type: DamageType.Piercing,
+					damage_bonus: 3,
+					dice_roll: {
+						die: DiceType.D8,
+						num_die: 1,
+					},
+				},
+			],
+		},
+	],
+	damage_modifiers: [
+		{
+			type: DamageModifierType.Immunity,
+			damages: [DamageType.Cold],
+		},
+  ]
+}
+
+export { IceToad, Mimic, Zombie };
