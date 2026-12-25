@@ -10,6 +10,7 @@ export const mockAdventures: Adventure[] = [
 		level: 1,
 		image: "/images/forgotten-ruins.png",
 		first_step_id: "step1_adv1",
+		reward: { xp: 250 },
 	},
 	{
 		id: "adv4",
@@ -19,6 +20,7 @@ export const mockAdventures: Adventure[] = [
 		level: 1,
 		image: "/images/shadow-keep.png",
 		first_step_id: "step1_adv4",
+		reward: { xp: 400 },
 	},
 ];
 
@@ -40,6 +42,7 @@ export const mockGameSteps: Record<string, AdventureStep> = {
 				description:
 					"Move slowly and carefully, keeping an eye out for traps or dangers.",
 				success_next_step_id: "stepEnteredCautiouslySuccess",
+				xp: 25,
 			},
 			{
 				id: "action2",
@@ -55,6 +58,7 @@ export const mockGameSteps: Record<string, AdventureStep> = {
 		adventureId: "adv1",
 		title: "The Patio",
 		description: "You successfully entered the dungeon, welcome !",
+		xp: 10,
 		actions: [
 			{
 				id: "actionProceed",
@@ -87,6 +91,7 @@ export const mockGameSteps: Record<string, AdventureStep> = {
 		title: "The Patio, cleared",
 		description: "The mimic lies still. The way deeper is open.",
 		actions: [],
+		is_win_step: true,
 	},
 	stepKilledInPatio: {
 		id: "stepKilledInPatio",

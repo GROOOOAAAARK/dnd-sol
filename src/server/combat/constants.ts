@@ -7,3 +7,5 @@
  */
 export const ENCOUNTER_TTL_SECONDS = 30 * 60;
 export const ROUND_TTL_SECONDS = 10 * 60;
+/** Lifetime of an attester-signed completion ticket. */
+export const COMPLETION_TTL_SECONDS = 30 * 60;

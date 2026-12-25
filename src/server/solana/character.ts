@@ -9,6 +9,7 @@ export type OnChainCharacter = {
 	player: string;
 	characterClass: CharacterClassValue;
 	level: number;
+	experience: number;
 	stats: {
 		strength: number;
 		dexterity: number;
@@ -65,6 +66,7 @@ export async function getOnChainCharacter(
 			decoded.character.attributes.class
 		).toLowerCase() as CharacterClassValue,
 		level: Number(decoded.character.attributes.level),
+		experience: Number(decoded.character.attributes.experience),
 		stats: {
 			strength: Number(decoded.character.stats.strength),
 			dexterity: Number(decoded.character.stats.dexterity),

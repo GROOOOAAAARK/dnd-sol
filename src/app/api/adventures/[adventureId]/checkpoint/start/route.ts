@@ -9,6 +9,8 @@ import {
   hashString,
 } from "@/lib/hashing";
 import { getAdventureCheckpointRepository } from "@/server/adventure-checkpoints/repository";
+import { clearRunXp } from "@/server/adventure-events/events";
+import { deleteCombatEncounters } from "@/server/combat/encounters";
 import {
   badRequest,
   buildCurrentCheckpointResponse,
@@ -48,6 +50,12 @@ export async function POST(
     return NextResponse.json(
       buildCurrentCheckpointResponse(existingCheckpoint)
     );
+  }
+
+  if (existingCheckpoint && body?.restart) {
+    // A restart is a fresh run: drop the previous run's XP and fights.
+    await clearRunXp({ ...identity, adventure_id: adventureId });
+    await deleteCombatEncounters({ ...identity, adventure_id: adventureId });
   }
 
   const adventureSeed = createAdventureSecret();

@@ -46,6 +46,11 @@ export abstract class AdventureCheckpointRepository {
 		identity: CheckpointIdentity,
 	): Promise<AdventureCheckpoint>;
 
+	abstract claimCheckpoint(
+		identity: CheckpointIdentity,
+		txSignature: string,
+	): Promise<AdventureCheckpoint>;
+
 	abstract deleteCheckpoint(identity: CheckpointIdentity): Promise<void>;
 }
 
@@ -109,6 +114,8 @@ export class PrismaAdventureCheckpointRepository
 				startedAt: now,
 				updatedAt: now,
 				completedAt: null,
+				claimedAt: null,
+				claimTxSig: null,
 			},
 			update: {
 				currentStepId: input.current_step_id,
@@ -123,6 +130,8 @@ export class PrismaAdventureCheckpointRepository
 				startedAt: now,
 				updatedAt: now,
 				completedAt: null,
+				claimedAt: null,
+				claimTxSig: null,
 			},
 			where: this.toUniqueIdentity(input),
 		});
@@ -168,6 +177,21 @@ export class PrismaAdventureCheckpointRepository
 		return this.toDomain(checkpoint);
 	}
 
+	async claimCheckpoint(identity: CheckpointIdentity, txSignature: string) {
+		const now = new Date();
+		const checkpoint = await this.repository.update(
+			this.toUniqueIdentity(identity),
+			{
+				status: PrismaAdventureCheckpointStatus.Claimed,
+				claimedAt: now,
+				claimTxSig: txSignature,
+				updatedAt: now,
+			},
+		);
+
+		return this.toDomain(checkpoint);
+	}
+
 	async deleteCheckpoint(identity: CheckpointIdentity) {
 		await this.repository.delete(this.toUniqueIdentity(identity));
 	}
@@ -199,6 +223,8 @@ export class PrismaAdventureCheckpointRepository
 			started_at: row.startedAt.toISOString(),
 			updated_at: row.updatedAt.toISOString(),
 			completed_at: row.completedAt?.toISOString() ?? null,
+			claimed_at: row.claimedAt?.toISOString() ?? null,
+			claim_tx_sig: row.claimTxSig ?? null,
 		};
 	}
 }

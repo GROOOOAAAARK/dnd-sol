@@ -201,9 +201,11 @@ export interface Adventure {
 	image?: string;
 	level: number;
 	first_step_id: string;
+	/** XP granted when the adventure is resolved (claimed). */
+	reward: { xp: number };
 }
 
-export type AdventureCheckpointStatus = "Active" | "Completed";
+export type AdventureCheckpointStatus = "Active" | "Completed" | "Claimed";
 
 export interface AdventureCheckpoint {
 	wallet_pubkey: string;
@@ -219,6 +221,8 @@ export interface AdventureCheckpoint {
 	started_at: string;
 	updated_at: string;
 	completed_at: string | null;
+	claimed_at: string | null;
+	claim_tx_sig: string | null;
 }
 
 export interface AdventureCheckpointIdentity {
@@ -282,6 +286,8 @@ export interface GameAction {
 	success_next_step_id?: string;
 	failure_next_step_id?: string;
 	default_next_step_id?: string;
+	/** XP granted when this action succeeds (once per run). */
+	xp?: number;
 	// Must stay quite open
 	requirements?: {
 		stats?: Partial<CharacterStats>;
@@ -300,6 +306,8 @@ export interface AdventureStep {
 	actions: GameAction[];
 	is_win_step?: boolean;
 	is_death_step?: boolean;
+	/** XP granted the first time the player arrives here. */
+	xp?: number;
 	/** Present when the step is a fight; `monster_id` is a monster nano uid. */
 	combat?: { monster_id: string };
 }
@@ -358,4 +366,55 @@ export interface RoundPayloadResponse {
 	payload: string;
 	/** Base64 attester signature. */
 	signature: string;
+}
+
+// Adventure resolution (claim) types
+export type AdventureEventKind =
+	| "ActionSuccess"
+	| "StepArrival"
+	| "CombatVictory"
+	| "AdventureCompleted";
+
+export interface AdventureXpBreakdownEntry {
+	kind: AdventureEventKind;
+	ref: string;
+	xp: number;
+}
+
+export interface AdventureResolutionPreview {
+	eligible: boolean;
+	/** Set when `eligible` is false. */
+	reason?: string;
+	status: AdventureCheckpointStatus;
+	accrued_xp: number;
+	breakdown: AdventureXpBreakdownEntry[];
+	/** True when the claim would cross an ability-score-improvement level. */
+	asi_pending: boolean;
+	character: {
+		level: number;
+		experience: number;
+		health: number;
+		hit_points: number;
+	};
+	projected: {
+		level: number;
+		experience: number;
+		levels_gained: number;
+		/** HP after the claim (full heal if any level was gained). */
+		health: number;
+		hit_points: number;
+	};
+}
+
+export interface SignedCompletionTicketResponse {
+	/** Base64 signed `CompletionTicket`. */
+	ticket: string;
+	/** Base64 attester signature. */
+	signature: string;
+	preview: AdventureResolutionPreview;
+}
+
+export interface ConfirmAdventureResolutionInput
+	extends AdventureCheckpointIdentity {
+	tx_signature: string;
 }

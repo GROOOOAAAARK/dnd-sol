@@ -9,6 +9,7 @@ datasource db {
 enum AdventureCheckpointStatus {
   Active
   Completed
+  Claimed
 }
 
 model AdventureCheckpoint {
@@ -28,6 +29,8 @@ model AdventureCheckpoint {
   startedAt            DateTime                  @default(now()) @map("started_at")
   updatedAt            DateTime                  @updatedAt @map("updated_at")
   completedAt          DateTime?                 @map("completed_at")
+  claimedAt            DateTime?                 @map("claimed_at")
+  claimTxSig           String?                   @map("claim_tx_sig")
 
   @@unique([walletPubkey, characterId, adventureId])
   @@map("adventure_checkpoints")
@@ -48,4 +51,27 @@ model CombatEncounter {
 
   @@index([walletPubkey, characterId, adventureId])
   @@map("combat_encounters")
+}
+
+enum AdventureEventKind {
+  ActionSuccess
+  StepArrival
+  CombatVictory
+  AdventureCompleted
+}
+
+// Append-only XP ledger for a run. Accrued XP is SUM(xp_awarded); the unique key
+// blocks double-counting when a step is revisited or an action is retried.
+model AdventureEvent {
+  id           Int                @id @default(autoincrement())
+  walletPubkey String             @map("wallet_pubkey")
+  characterId  String             @map("character_id")
+  adventureId  String             @map("adventure_id")
+  kind         AdventureEventKind
+  ref          String
+  xpAwarded    Int                @map("xp_awarded")
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  @@unique([walletPubkey, characterId, adventureId, kind, ref])
+  @@map("adventure_events")
 }
