@@ -5,10 +5,12 @@
  */
 
 import {
+	encodeCompletionTicket,
 	encodeEncounterTicket,
 	encodeRoundPayload,
 } from "@/server/attestation/encode";
 import { ticketDigest } from "@/server/attestation/sign";
+import completionFixture from "../tests/fixtures/completion-ticket-golden.json";
 import fixture from "../tests/fixtures/encounter-ticket-golden.json";
 
 function hexToBytes(hex: string): Uint8Array {
@@ -74,6 +76,23 @@ check(
 		expiry: BigInt(round.expiry_hex),
 	}),
 	round,
+);
+
+const completion = completionFixture.completionTicket;
+check(
+	"completionTicket",
+	encodeCompletionTicket({
+		character: hexToBytes(completion.character),
+		adventureId: completion.adventureId,
+		revision: BigInt(completion.revision),
+		xpDelta: completion.xpDelta,
+		finalHp: completion.finalHp,
+		asi: completion.asi,
+		inventoryDelta: completion.inventoryDelta,
+		nonce: BigInt(completion.nonce),
+		expiry: BigInt(completion.expiry_hex),
+	}),
+	completion,
 );
 
 console.log("attestation golden vectors OK");
