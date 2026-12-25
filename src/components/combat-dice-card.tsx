@@ -1,7 +1,7 @@
 "use client";
 
 import { Backpack, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
 	type CombatDiePhase,
@@ -10,14 +10,13 @@ import {
 import { HealthBar } from "@/components/health-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { buildSteps, hpPatchForStep, type RollStep } from "@/lib/combatReveal";
 import { DiceType } from "@/lib/diceGeometry";
 import type { CombatRoundResult, CombatSession } from "@/models/solana_types";
 import type {
 	AdventureCheckpointIdentity,
 	AdventureStep,
-	Attack,
 	EncounterResponse,
-	PlayerAttackOption,
 } from "@/models/types";
 import { useCombatService } from "@/services/combat.service";
 import { useSolanaService } from "@/services/solana.service";
@@ -36,122 +35,6 @@ type Phase = "loading" | "idle" | "rolling" | "replay" | "landed" | "terminal";
 /** How long the die tumbles before it starts settling, and the beat between steps. */
 const ROLL_MS = 700;
 const BEAT_MS = 500;
-
-interface DamageSpec {
-	die: DiceType;
-	numDie: number;
-	bonus: number;
-}
-
-interface CheckStep {
-	kind: "check";
-	title: string;
-	die: DiceType;
-	faceValue: number;
-	bonus: number;
-	success: boolean;
-	crit: boolean;
-	targetAc: number | null;
-}
-
-interface DamageStep {
-	kind: "damage";
-	title: string;
-	die: DiceType;
-	faceValue: number;
-	specs: DamageSpec[];
-	values: number[];
-	total: number;
-	crit: boolean;
-}
-
-type RollStep = CheckStep | DamageStep;
-
-const damageSpecsFromOption = (
-	option: PlayerAttackOption | undefined,
-): DamageSpec[] =>
-	(option?.damages ?? []).map((damage) => ({
-		die: damage.die,
-		numDie: damage.num_die,
-		bonus: damage.damage_bonus ?? 0,
-	}));
-
-const damageSpecsFromAttack = (attack: Attack | undefined): DamageSpec[] =>
-	(attack?.damages ?? []).map((damage) => ({
-		die: damage.dice_roll.die as DiceType,
-		numDie: damage.dice_roll.num_die,
-		bonus: damage.damage_bonus ?? 0,
-	}));
-
-/** One die per damage roll; only the first is animated. */
-const buildSteps = (
-	result: CombatRoundResult,
-	playerAttack: PlayerAttackOption | undefined,
-	monsterAttack: Attack | undefined,
-	monsterAc: number,
-): RollStep[] => {
-	const steps: RollStep[] = [];
-
-	steps.push({
-		kind: "check",
-		title: "Your attack",
-		die: DiceType.D20,
-		faceValue: result.player_hit,
-		bonus: playerAttack?.to_hit ?? 0,
-		success: result.player_hit_success,
-		crit: result.player_crit,
-		targetAc: monsterAc,
-	});
-
-	const playerSpecs = damageSpecsFromOption(playerAttack);
-	if (
-		result.player_hit_success &&
-		playerSpecs.length > 0 &&
-		result.player_damage_dice.length > 0
-	) {
-		steps.push({
-			kind: "damage",
-			title: "Your damage",
-			die: playerSpecs[0].die,
-			faceValue: result.player_damage_dice[0],
-			specs: playerSpecs,
-			values: result.player_damage_dice,
-			total: result.player_damages,
-			crit: result.player_crit,
-		});
-	}
-
-	const monsterSpecs = damageSpecsFromAttack(monsterAttack);
-	steps.push({
-		kind: "check",
-		title: "Monster attack",
-		die: DiceType.D20,
-		faceValue: result.monster_hit,
-		bonus: monsterAttack?.to_hit ?? 0,
-		success: result.monster_hit_success,
-		crit: false,
-		targetAc: null,
-	});
-
-	if (
-		result.monster_hit_success &&
-		monsterSpecs.length > 0 &&
-		result.monster_damage_dice.length > 0
-	) {
-		steps.push({
-			kind: "damage",
-			title: "Monster damage",
-			die: monsterSpecs[0].die,
-			faceValue: result.monster_damage_dice[0],
-			specs: monsterSpecs,
-			values: result.monster_damage_dice,
-			total: result.monster_damages,
-			crit: false,
-		});
-	}
-
-	return steps;
-};
 
 const signed = (value: number): string =>
 	value === 0 ? "" : ` ${value > 0 ? "+" : "−"} ${Math.abs(value)}`;
@@ -300,12 +183,12 @@ export function CombatDiceCard({
 				`Round ${round.round}: you dealt ${round.player_damages}, took ${round.monster_damages}`,
 				...entries,
 			]);
+			// HP is deliberately left as the pre-round value here: the bars are
+			// only moved as each side's dice land (see the reveal effect below).
 			setSession((previous) =>
 				previous
 					? {
 							...previous,
-							monsterHp: round.monster_hp,
-							characterHp: round.character_hp,
 							round: round.round + (round.status === "inProgress" ? 1 : 0),
 							status: round.status,
 						}
@@ -337,6 +220,34 @@ export function CombatDiceCard({
 
 		return () => clearTimeout(timer);
 	}, [phase, stepIndex]);
+
+	// Move a bar only when the dice that caused it have settled: the player's
+	// damage moves the monster's HP, the monster's damage moves the character's.
+	const previousDiePhaseRef = useRef<CombatDiePhase>("idle");
+
+	useEffect(() => {
+		const justLanded =
+			diePhase === "landed" && previousDiePhaseRef.current !== "landed";
+		previousDiePhaseRef.current = diePhase;
+
+		if (!justLanded || phase !== "replay" || !result) {
+			return;
+		}
+
+		const landedStep = steps[stepIndex];
+
+		if (!landedStep) {
+			return;
+		}
+
+		const patch = hpPatchForStep(landedStep, result);
+
+		if (patch.monsterHp === undefined && patch.characterHp === undefined) {
+			return;
+		}
+
+		setSession((previous) => (previous ? { ...previous, ...patch } : previous));
+	}, [diePhase, phase, result, stepIndex, steps]);
 
 	// Once a step lands, show its result, then advance.
 	useEffect(() => {
