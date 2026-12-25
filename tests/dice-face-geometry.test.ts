@@ -18,6 +18,7 @@ import {
 import {
   DiceType,
   getDicePieces,
+  getRollTargetRotation,
   getTargetRotation,
   getTargetRotations,
 } from "../src/lib/diceGeometry";
@@ -26,6 +27,47 @@ const expectNormalFacingCamera = (normal: THREE.Vector3): void => {
   expect(normal.x).to.be.closeTo(0, 0.02);
   expect(normal.y).to.be.closeTo(0, 0.02);
   expect(normal.z).to.be.closeTo(1, 0.02);
+};
+
+/**
+ * Raw triangle winding: with `side: FrontSide`, a face whose normal (taken from
+ * the vertex order) points inward is back-face culled. Every triangle's normal
+ * must point away from the origin.
+ */
+const allFacesWindOutward = (geometry: THREE.BufferGeometry): boolean => {
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const index = geometry.index;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const edgeOne = new THREE.Vector3();
+  const edgeTwo = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const centroid = new THREE.Vector3();
+
+  const vertexAt = (positionIndex: number, target: THREE.Vector3) =>
+    target.fromBufferAttribute(
+      position,
+      index ? index.getX(positionIndex) : positionIndex
+    );
+
+  for (const group of geometry.groups) {
+    for (let i = group.start; i < group.start + group.count; i += 3) {
+      vertexAt(i, a);
+      vertexAt(i + 1, b);
+      vertexAt(i + 2, c);
+      edgeOne.subVectors(b, a);
+      edgeTwo.subVectors(c, a);
+      normal.crossVectors(edgeOne, edgeTwo);
+      centroid.copy(a).add(b).add(c).divideScalar(3);
+
+      if (normal.dot(centroid) <= 0) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 };
 
 describe("dice face geometry", () => {
@@ -73,8 +115,9 @@ describe("dice face geometry", () => {
     const d10 = createDiceGeometry(DiceType.D10);
     const d12 = createDiceGeometry(DiceType.D12);
 
-    // A d10 kite is two triangles; a d12 pentagon is three.
-    expect(d10.groups.every((group) => group.count === 6)).to.equal(true);
+    // The d10 is a pentagonal bipyramid (one triangle per face); a d12 pentagon
+    // is three triangles.
+    expect(d10.groups.every((group) => group.count === 3)).to.equal(true);
     expect(d12.groups.every((group) => group.count === 9)).to.equal(true);
 
     d10.dispose();
@@ -164,6 +207,42 @@ describe("dice face geometry", () => {
     }
 
     geometry.dispose();
+  });
+
+  it("winds every polyhedral face outward so none are back-face culled", () => {
+    for (const diceType of [
+      DiceType.D4,
+      DiceType.D8,
+      DiceType.D10,
+      DiceType.D12,
+      DiceType.D20,
+    ]) {
+      const geometry = createDiceGeometry(diceType);
+
+      expect(allFacesWindOutward(geometry), `D${diceType}`).to.equal(true);
+      geometry.dispose();
+    }
+  });
+
+  it("resolves a landing rotation for every roll of every die", () => {
+    // Regression: a d10 rolls 1..10 but is numbered 0..9, so a result of 10 must
+    // settle on the "0" face instead of throwing `Face 10 is not valid for D10`.
+    for (const diceType of [
+      DiceType.D4,
+      DiceType.D6,
+      DiceType.D8,
+      DiceType.D10,
+      DiceType.D12,
+      DiceType.D20,
+    ]) {
+      for (let roll = 1; roll <= diceType; roll += 1) {
+        expect(getRollTargetRotation(diceType, roll)).to.be.an("array");
+      }
+    }
+
+    expect(getRollTargetRotation(DiceType.D10, 10)).to.deep.equal(
+      getTargetRotation(DiceType.D10, 0)
+    );
   });
 });
 
