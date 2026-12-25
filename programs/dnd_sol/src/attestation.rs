@@ -1,5 +1,6 @@
 use crate::combat::{Attack, MONSTER_ID_LEN};
 use crate::error_codes::ErrorCodes;
+use crate::evolution::{AsiChoice, ASI_SLOTS};
 use crate::inventory::InventoryDelta;
 use crate::item::{ItemCategory, ItemEffect};
 use anchor_lang::prelude::*;
@@ -82,10 +83,14 @@ pub struct MintTicket {
 pub struct CompletionTicket {
     pub version: u8,
     pub character: Pubkey,
-    pub adventure_id: String,
+    /// Adventure id, zero-padded to 32 bytes so it is a valid PDA seed.
+    pub adventure_id: [u8; 32],
     pub revision: u64,
     pub xp_delta: u32,
     pub final_hp: u16,
+    /// Ability Score Improvements for every ASI level this claim crosses.
+    pub asi: [AsiChoice; ASI_SLOTS],
+    /// Applied by the inventory subject; empty until then.
     pub inventory_delta: Vec<InventoryDelta>,
     pub nonce: u64,
     pub expiry: i64,
@@ -135,6 +140,7 @@ pub fn verify_ticket(
 mod tests {
     use super::*;
     use crate::combat::{Attack, DamageRoll};
+    use crate::evolution::AbilityIndex;
 
     #[test]
     fn ticket_borsh_round_trips() {
@@ -191,10 +197,11 @@ mod tests {
         let ticket = CompletionTicket {
             version: TICKET_VERSION,
             character: Pubkey::new_from_array([1u8; 32]),
-            adventure_id: "adv1".to_string(),
+            adventure_id: [0u8; 32],
             revision: 1,
             xp_delta: 10,
             final_hp: 5,
+            asi: [AsiChoice::default(); ASI_SLOTS],
             inventory_delta: vec![InventoryDelta {
                 item_id: 3,
                 quantity_delta: -1,
@@ -287,5 +294,45 @@ mod tests {
         assert!(FIXTURE.contains(&to_hex(&encounter_digest)));
         assert!(FIXTURE.contains(&to_hex(&round)));
         assert!(FIXTURE.contains(&to_hex(&round_digest)));
+    }
+
+    fn golden_completion_ticket() -> CompletionTicket {
+        let mut adventure_id = [0u8; 32];
+        adventure_id[..4].copy_from_slice(b"adv1");
+        let mut asi = [AsiChoice::default(); ASI_SLOTS];
+        asi[0] = AsiChoice {
+            ability: AbilityIndex::Strength,
+            amount: 2,
+        };
+        CompletionTicket {
+            version: TICKET_VERSION,
+            character: Pubkey::new_from_array([7u8; 32]),
+            adventure_id,
+            revision: 1,
+            xp_delta: 300,
+            final_hp: 7,
+            asi,
+            inventory_delta: vec![],
+            nonce: 1,
+            expiry: 1_700_000_000,
+        }
+    }
+
+    #[test]
+    fn golden_completion_ticket_matches_fixture() {
+        const FIXTURE: &str =
+            include_str!("../../../tests/fixtures/completion-ticket-golden.json");
+        let bytes = borsh::to_vec(&golden_completion_ticket()).unwrap();
+        let digest = keccak::hash(&bytes).to_bytes();
+        assert_eq!(
+            to_hex(&bytes),
+            "010707070707070707070707070707070707070707070707070707070707070707616476310000000000000000000000000000000000000000000000000000000001000000000000002c0100000700000200000000000000000000000000000000000000000000010000000000000000f1536500000000"
+        );
+        assert_eq!(
+            to_hex(&digest),
+            "462e51cbf5ace65eebbac86629a0fcf219d862369750e53408bfe10109dffcb0"
+        );
+        assert!(FIXTURE.contains(&to_hex(&bytes)));
+        assert!(FIXTURE.contains(&to_hex(&digest)));
     }
 }

@@ -142,6 +142,9 @@ impl Character {
 
         let mut character = Character::default();
 
+        // 5e level-1 HP: hit-die max + Constitution modifier, minimum 1.
+        let hit_points = crate::evolution::starting_hit_points(&character_class, constitution);
+
         let attributes = CharacterAttributes {
             name,
             class: character_class,
@@ -157,8 +160,8 @@ impl Character {
             intelligence,
             wisdom,
             charisma,
-            health: 10 + constitution as u16,
-            hit_points: 10 + constitution as u16,
+            health: hit_points,
+            hit_points,
         };
 
         character.attributes = attributes;

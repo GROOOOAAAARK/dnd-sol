@@ -8,12 +8,14 @@ pub mod attestation;
 pub mod character;
 pub mod combat;
 pub mod error_codes;
+pub mod evolution;
 pub mod inventory;
 pub mod item;
-use attestation::{verify_ticket, EncounterTicket, RoundPayload};
+use attestation::{verify_ticket, CompletionTicket, EncounterTicket, RoundPayload};
 use character::{Character, CharacterAccount, CharacterAttributes};
 use combat::{CombatRoundResult, CombatSession, CombatStatus, DiceType, COMBAT_SEED};
 use error_codes::ErrorCodes;
+use evolution::CompletionRecord;
 
 declare_id!("5XQUKVykhN5D3WkJ1MdsRxaJDmEszjRzhje3e6TjF4Wd");
 
@@ -245,6 +247,72 @@ pub mod dnd_sol {
         session.round = outcome.next_round;
         Ok(outcome.result)
     }
+
+    /// Applies an adventure's accrued progression to the character at
+    /// resolution. Inventory deltas are ignored here — the inventory subject
+    /// owns them. Replay is blocked by the per-`(character, adventure)` record.
+    pub fn claim_adventure(
+        ctx: Context<ClaimAdventure>,
+        adventure_id: [u8; 32],
+        ticket_bytes: Vec<u8>,
+        signature: [u8; 64],
+    ) -> Result<()> {
+        let ticket = CompletionTicket::try_from_slice(&ticket_bytes)?;
+        verify_ticket(
+            &ticket_bytes,
+            &signature,
+            &ctx.accounts.config.attester,
+            ticket.version,
+            ticket.expiry,
+        )?;
+
+        require_keys_eq!(
+            ticket.character,
+            ctx.accounts.character.key(),
+            ErrorCodes::InvalidAttestation
+        );
+        require!(
+            ticket.adventure_id == adventure_id,
+            ErrorCodes::InvalidAttestation
+        );
+
+        let record = &mut ctx.accounts.completion_record;
+
+        if record.character == Pubkey::default() {
+            record.character = ctx.accounts.character.key();
+            record.adventure_id = adventure_id;
+            record.bump = ctx.bumps.completion_record;
+        } else {
+            require_keys_eq!(
+                record.character,
+                ticket.character,
+                ErrorCodes::InvalidAttestation
+            );
+            require!(
+                record.adventure_id == adventure_id,
+                ErrorCodes::InvalidAttestation
+            );
+        }
+
+        require!(
+            record.accepts(ticket.revision, ticket.nonce),
+            ErrorCodes::StaleCompletionTicket
+        );
+
+        let character = &mut ctx.accounts.character;
+        let outcome = evolution::apply_xp(&mut character.character, ticket.xp_delta, &ticket.asi)?;
+
+        // A level-up fully heals; otherwise restore the overlay's final HP,
+        // clamped to the (possibly raised) maximum.
+        if outcome.levels_gained == 0 {
+            let max_hp = character.character.stats.hit_points;
+            character.character.stats.health = ticket.final_hp.clamp(1, max_hp);
+        }
+
+        record.revision = ticket.revision;
+        record.last_nonce = ticket.nonce;
+        Ok(())
+    }
 }
 
 #[account]
@@ -415,4 +483,28 @@ pub struct CombatScope<'info> {
     pub randomness_account_data: UncheckedAccount<'info>,
 
     pub dice_rolling_program: Program<'info, dice_rolling::program::DiceRolling>,
+}
+
+#[derive(Accounts)]
+#[instruction(adventure_id: [u8; 32])]
+pub struct ClaimAdventure<'info> {
+    #[account(mut)]
+    pub player: Signer<'info>,
+
+    #[account(seeds = [ProgramConfig::SEED], bump)]
+    pub config: Account<'info, ProgramConfig>,
+
+    #[account(mut, has_one = player)]
+    pub character: Account<'info, CharacterAccount>,
+
+    #[account(
+        init_if_needed,
+        payer = player,
+        space = 8 + CompletionRecord::SPACE,
+        seeds = [CompletionRecord::SEED, character.key().as_ref(), adventure_id.as_ref()],
+        bump,
+    )]
+    pub completion_record: Account<'info, CompletionRecord>,
+
+    pub system_program: Program<'info, System>,
 }

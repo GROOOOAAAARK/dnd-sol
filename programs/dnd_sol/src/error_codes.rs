@@ -30,4 +30,10 @@ pub enum ErrorCodes {
     EncounterTicketTooLarge,
     #[msg("Encounter ticket does not match the started encounter")]
     EncounterTicketMismatch,
+    #[msg("Invalid ability score improvement allocation")]
+    InvalidAsiChoice,
+    #[msg("Ability score cannot exceed 20")]
+    AbilityScoreCapReached,
+    #[msg("Completion ticket is stale or replayed")]
+    StaleCompletionTicket,
 }
