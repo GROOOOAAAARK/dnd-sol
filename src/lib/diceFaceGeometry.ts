@@ -316,59 +316,62 @@ const applyPlanarFaceUvs = (
 };
 
 const D10_RADIUS = 1.5;
-/** Apex height of an equal-edge pentagonal trapezohedron on the unit sphere. */
-const D10_APEX_Y = 1 / Math.sqrt(5);
+/**
+ * Apex height as a multiple of the equator radius. `1` makes the bipyramid about
+ * as tall as it is wide (a d10 diamond); smaller flattens it, larger sharpens it.
+ */
+const D10_APEX_RATIO = 1;
 
 /**
- * Pentagonal trapezohedron (d10). Three.js has no primitive for it, so the
- * 12 vertices (two apices + two offset pentagon rings) go through
- * `PolyhedronGeometry`. Each of the 10 kite faces is two triangles, pushed
- * contiguously so `splitFaceGroups(geometry, 10, 6)` slices one kite per group.
+ * Pentagonal bipyramid (d10): two mirrored 5-sided pyramids sharing an
+ * equatorial pentagon, 10 congruent triangular faces.
+ *
+ * Built by hand rather than through `PolyhedronGeometry`, which normalizes every
+ * vertex onto a sphere — that would pull the apices down onto the equator and
+ * silently change the shape. Faces are pushed contiguously (3 indices each) so
+ * `splitFaceGroups(geometry, 10, 3)` slices one triangle per group.
  */
 const createD10Geometry = (): THREE.BufferGeometry => {
-  const ringRadius = Math.sqrt(1 - D10_APEX_Y ** 2);
   const step = (Math.PI * 2) / 5;
-  const vertices = [0, 1, 0, 0, -1, 0];
+  const apex = D10_APEX_RATIO * D10_RADIUS;
+  const equator: THREE.Vector3[] = [];
 
   for (let k = 0; k < 5; k += 1) {
     const angle = step * k;
-    vertices.push(
-      ringRadius * Math.cos(angle),
-      D10_APEX_Y,
-      ringRadius * Math.sin(angle)
+    equator.push(
+      new THREE.Vector3(
+        Math.cos(angle) * D10_RADIUS,
+        0,
+        Math.sin(angle) * D10_RADIUS
+      )
     );
   }
 
-  for (let k = 0; k < 5; k += 1) {
-    const angle = step * k + step / 2;
-    vertices.push(
-      ringRadius * Math.cos(angle),
-      -D10_APEX_Y,
-      ringRadius * Math.sin(angle)
-    );
-  }
-
-  const top = (k: number) => 2 + (((k % 5) + 5) % 5);
-  const bottom = (k: number) => 7 + (((k % 5) + 5) % 5);
-  const indices: number[] = [];
-  const triangle = (a: number, b: number, c: number) => indices.push(a, b, c);
+  const top = new THREE.Vector3(0, apex, 0);
+  const bottom = new THREE.Vector3(0, -apex, 0);
+  const positions: number[] = [];
+  const push = (vertex: THREE.Vector3) =>
+    positions.push(vertex.x, vertex.y, vertex.z);
 
   for (let k = 0; k < 5; k += 1) {
-    // Upper kite: apex, top[k], bottom[k], top[k + 1].
-    triangle(0, top(k), bottom(k));
-    triangle(0, bottom(k), top(k + 1));
-    // Lower kite: apex, bottom[k], top[k + 1], bottom[k + 1].
-    triangle(1, bottom(k), top(k + 1));
-    triangle(1, top(k + 1), bottom(k + 1));
+    const a = equator[k];
+    const b = equator[(k + 1) % 5];
+    // Wound so both faces point outward (verified by the winding test).
+    push(top);
+    push(b);
+    push(a);
+    push(bottom);
+    push(a);
+    push(b);
   }
 
-  const geometry = new THREE.PolyhedronGeometry(
-    vertices,
-    indices,
-    D10_RADIUS,
-    0
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
   );
-  splitFaceGroups(geometry, 10, 6);
+  geometry.computeVertexNormals();
+  splitFaceGroups(geometry, 10, 3);
 
   return geometry;
 };
@@ -670,7 +673,7 @@ export const prepareDiceGeometry = (
       splitFaceGroups(prepared, 8);
       break;
     case DiceType.D10:
-      splitFaceGroups(prepared, 10, 6);
+      splitFaceGroups(prepared, 10, 3);
       break;
     case DiceType.D12:
       splitFaceGroups(prepared, 12, 9);
@@ -679,7 +682,7 @@ export const prepareDiceGeometry = (
       splitFaceGroups(prepared, 20);
       break;
     case DiceType.D100:
-      splitFaceGroups(prepared, 10, 6);
+      splitFaceGroups(prepared, 10, 3);
       break;
     case DiceType.D2:
     case DiceType.D6:

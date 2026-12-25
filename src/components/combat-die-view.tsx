@@ -3,15 +3,16 @@
 import { Environment } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { DiceFaceLabels } from "@/components/dice-face-labels";
 import { useDicePbrAssets } from "@/hooks/useDiceMaterials";
 import { createDiceGeometry } from "@/lib/diceFaceGeometry";
 import {
-  type DiceRotation,
-  DiceType,
-  getTargetRotation,
+	type DiceRotation,
+	type DiceType,
+	getRollTargetRotation,
 } from "@/lib/diceGeometry";
 import type { DiceSceneColors } from "@/lib/diceTextures";
 
@@ -106,7 +107,7 @@ const CombatDieMesh = ({
   const settledRef = useRef(false);
   const geometry = useMemo(() => createDiceGeometry(die), [die]);
   const target = useMemo<DiceRotation | null>(
-    () => (faceValue === null ? null : getTargetRotation(die, faceValue)),
+    () => (faceValue === null ? null : getRollTargetRotation(die, faceValue)),
     [die, faceValue]
   );
   const { material, textures } = useDicePbrAssets();

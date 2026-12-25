@@ -94,6 +94,24 @@ export const getTargetRotation = (
 	return rotation;
 };
 
+/**
+ * Landing rotation for the single die a roll reports. D10-style dice report
+ * rolls 1..sides but are numbered `0..9`, so the raw result is mapped through
+ * the piece definitions (`getTargetRotations`) rather than used as a face key.
+ */
+export const getRollTargetRotation = (
+	type: DiceType,
+	rawResult: number,
+): DiceRotation => {
+	const [rotation] = getTargetRotations(type, rawResult);
+
+	if (!rotation) {
+		throw new Error(`No landing rotation for D${type} result ${rawResult}`);
+	}
+
+	return rotation;
+};
+
 /** Shape face each piece settles on for a roll result. */
 const getPieceFaces = (type: DiceType, rawResult: number): number[] => {
 	if (type === DiceType.D100) {
