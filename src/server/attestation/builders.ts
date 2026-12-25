@@ -1,13 +1,16 @@
 import type { Attack, DamageModifier, Monster } from "@/models/types";
 import {
+	encodeCompletionTicket,
 	encodeEncounterTicket,
 	encodeRoundPayload,
 } from "@/server/attestation/encode";
 import { signTicket } from "@/server/attestation/sign";
 import type {
 	AttackProfile,
+	CompletionTicketBuild,
 	EncounterTicketBuild,
 	RoundPayloadBuild,
+	SignedCompletionTicket,
 	SignedEncounterTicket,
 	SignedRoundPayload,
 } from "@/server/attestation/types";
@@ -95,5 +98,33 @@ export function buildSignedRoundPayload(
 	return {
 		payloadBytes,
 		signature: signTicket(payloadBytes, secretKey),
+	};
+}
+
+export function buildCompletionTicketBytes(
+	build: CompletionTicketBuild,
+): Uint8Array {
+	return encodeCompletionTicket({
+		character: build.character,
+		adventureId: build.adventureId,
+		revision: build.revision,
+		xpDelta: build.xpDelta,
+		finalHp: build.finalHp,
+		asi: build.asi,
+		inventoryDelta: build.inventoryDelta,
+		nonce: build.nonce,
+		expiry: build.expiry,
+	});
+}
+
+export function buildSignedCompletionTicket(
+	build: CompletionTicketBuild,
+	secretKey: Uint8Array,
+): SignedCompletionTicket {
+	const ticketBytes = buildCompletionTicketBytes(build);
+
+	return {
+		ticketBytes,
+		signature: signTicket(ticketBytes, secretKey),
 	};
 }

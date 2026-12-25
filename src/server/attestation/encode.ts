@@ -1,7 +1,9 @@
 import bs58 from "bs58";
 
 import {
+	ASI_SLOTS,
 	type AttackProfile,
+	type CompletionTicketInput,
 	type EncounterTicketInput,
 	MAX_DAMAGE_GROUPS,
 	MAX_DAMAGE_MULTIPLIER,
@@ -35,6 +37,10 @@ class ByteWriter {
 
 	i16(value: number) {
 		this.u16(value & 0xffff);
+	}
+
+	i32(value: number) {
+		this.u32(value);
 	}
 
 	u32(value: number) {
@@ -88,6 +94,19 @@ export function monsterIdToBytes(monsterId: string): Uint8Array {
 	}
 
 	const padded = new Uint8Array(MONSTER_ID_LEN);
+	padded.set(encoded);
+	return padded;
+}
+
+/** Rust `[u8; 32]` adventure id: UTF-8, zero-padded. */
+export function adventureIdToBytes(adventureId: string): Uint8Array {
+	const encoded = textEncoder.encode(adventureId);
+
+	if (encoded.length === 0 || encoded.length > 32) {
+		throw new Error(`adventure id must be 1..32 bytes, got ${encoded.length}`);
+	}
+
+	const padded = new Uint8Array(32);
 	padded.set(encoded);
 	return padded;
 }
@@ -163,5 +182,34 @@ export function encodeRoundPayload(payload: RoundPayloadInput): Uint8Array {
 	writeAttack(writer, payload.player);
 	writeAttack(writer, payload.monster);
 	writer.i64(payload.expiry);
+	return writer.toBytes();
+}
+
+/** Canonical borsh bytes for a `CompletionTicket`. */
+export function encodeCompletionTicket(
+	ticket: CompletionTicketInput,
+): Uint8Array {
+	const writer = new ByteWriter();
+	writer.u8(TICKET_VERSION);
+	writer.raw(pubkeyBytes(ticket.character));
+	writer.raw(adventureIdToBytes(ticket.adventureId));
+	writer.u64(ticket.revision);
+	writer.u32(ticket.xpDelta);
+	writer.u16(ticket.finalHp);
+
+	for (let slot = 0; slot < ASI_SLOTS; slot++) {
+		const choice = ticket.asi[slot] ?? { ability: 0, amount: 0 };
+		writer.u8(choice.ability);
+		writer.u8(choice.amount);
+	}
+
+	writer.u32(ticket.inventoryDelta.length);
+	for (const delta of ticket.inventoryDelta) {
+		writer.u32(delta.item_id);
+		writer.i32(delta.quantity_delta);
+	}
+
+	writer.u64(ticket.nonce);
+	writer.i64(ticket.expiry);
 	return writer.toBytes();
 }
