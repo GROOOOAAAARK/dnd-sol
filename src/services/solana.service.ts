@@ -301,6 +301,8 @@ export function useSolanaService() {
 						intelligence: Number(decoded.character.stats.intelligence),
 						wisdom: Number(decoded.character.stats.wisdom),
 						charisma: Number(decoded.character.stats.charisma),
+						health: Number(decoded.character.stats.health),
+						hit_points: Number(decoded.character.stats.hit_points),
 					},
 				};
 

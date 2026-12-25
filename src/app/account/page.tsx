@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useRef } from "react"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { CharacterCard } from "@/components/character-card"
 import { Button } from "@/components/ui/button"
 import { Loader2 } from "lucide-react"
 import { useSolanaService } from "@/services/solana.service"
@@ -71,47 +71,12 @@ export default function AccountPage() {
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {characters.map((character) => (
-            <Card key={character.id} className="overflow-hidden">
-              <CardHeader className="bg-accent/50">
-                <CardTitle>{character.name}</CardTitle>
-                <CardDescription>
-                  {character.race} {character.character_class}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col">
-                    <span className="text-xs text-muted-foreground">Strength</span>
-                    <span className="font-medium">{character.stats.strength}</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-xs text-muted-foreground">Dexterity</span>
-                    <span className="font-medium">{character.stats.dexterity}</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-xs text-muted-foreground">Constitution</span>
-                    <span className="font-medium">{character.stats.constitution}</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-xs text-muted-foreground">Intelligence</span>
-                    <span className="font-medium">{character.stats.intelligence}</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-xs text-muted-foreground">Wisdom</span>
-                    <span className="font-medium">{character.stats.wisdom}</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-xs text-muted-foreground">Charisma</span>
-                    <span className="font-medium">{character.stats.charisma}</span>
-                  </div>
-                </div>
-              </CardContent>
-              <CardFooter className="bg-accent/20 border-t border-accent">
-                <Button variant="secondary" className="w-full" onClick={() => handleSelectCharacter(character)}>
-                  Select Character
-                </Button>
-              </CardFooter>
-            </Card>
+            <CharacterCard
+              key={character.id}
+              character={character}
+              selected={selectedCharacter?.id === character.id}
+              onSelect={handleSelectCharacter}
+            />
           ))}
         </div>
       )}
