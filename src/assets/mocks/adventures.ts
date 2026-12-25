@@ -34,7 +34,7 @@ export const mockGameSteps: Record<string, AdventureStep> = {
 		title: "The Entrance",
 		description:
 			"You stand before the crumbling entrance to the ancient ruins. Moss covers the stone archway, and a cool breeze emanates from within. The path ahead is dark, but you can make out faint glimmers of light deeper inside.",
-		image: "/placeholder.svg?height=300&width=800&text=Ruins+Entrance",
+		image: "/images/Moss-Covered Dungeon Passage.png",
 		actions: [
 			{
 				id: "action1",
@@ -58,6 +58,7 @@ export const mockGameSteps: Record<string, AdventureStep> = {
 		adventureId: "adv1",
 		title: "The Patio",
 		description: "You successfully entered the dungeon, welcome !",
+		image: "/images/DarkDungeon entrance.png",
 		xp: 10,
 		actions: [
 			{
@@ -71,6 +72,7 @@ export const mockGameSteps: Record<string, AdventureStep> = {
 	stepCombatAdv1: {
 		id: "stepCombatAdv1",
 		adventureId: "adv1",
+		image: "/images/monsters/ice-toad.png",
 		title: "The Mimic",
 		description:
 			"The chest sprouts teeth and lunges. There is no way around it.",
@@ -83,7 +85,8 @@ export const mockGameSteps: Record<string, AdventureStep> = {
 				failure_next_step_id: "stepKilledInPatio",
 			},
 		],
-		combat: { monster_id: "gVJhLCg8hvsMR79w9lqf4" },
+		// combat: { monster_id: "gVJhLCg8hvsMR79w9lqf4" },
+		combat: { monster_id: "KELFz09lPsEKQH307C9J-" },
 	},
 	stepPatioCleared: {
 		id: "stepPatioCleared",
