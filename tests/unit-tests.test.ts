@@ -120,7 +120,7 @@ describe('dnd-sol', () => {
     await airdrop(player);
 
     await program.methods
-      .createCharacter(name, 'Wizard', 'Elf', 3, 2, 1, 2, 1, 1)
+      .createCharacter(name, 'Wizard', 'Elf', 15, 14, 13, 11, 10, 9)
       .accounts({
         character,
         player: player.publicKey,
@@ -133,16 +133,17 @@ describe('dnd-sol', () => {
     expect(characterAccount.player.toString()).to.equal(player.publicKey.toString());
     expect(characterAccount.character.attributes.name).to.equal(name);
     expect(Object.keys(characterAccount.character.attributes.class)[0]).to.equal('wizard');
-    expect(characterAccount.character.stats.strength).to.equal(3);
-    expect(characterAccount.character.stats.dexterity).to.equal(2);
-    expect(characterAccount.character.stats.constitution).to.equal(1);
-    expect(characterAccount.character.stats.intelligence).to.equal(2);
-    expect(characterAccount.character.stats.wisdom).to.equal(1);
-    expect(characterAccount.character.stats.charisma).to.equal(1);
+    expect(characterAccount.character.stats.strength).to.equal(15);
+    expect(characterAccount.character.stats.dexterity).to.equal(14);
+    expect(characterAccount.character.stats.constitution).to.equal(13);
+    expect(characterAccount.character.stats.intelligence).to.equal(11);
+    expect(characterAccount.character.stats.wisdom).to.equal(10);
+    expect(characterAccount.character.stats.charisma).to.equal(9);
     expect(characterAccount.character.attributes.level).to.equal(1);
     expect(characterAccount.character.attributes.experience).to.equal(0);
-    expect(characterAccount.character.stats.health).to.equal(11);
-    expect(characterAccount.character.stats.hitPoints).to.equal(11);
+    // 5e level-1 HP: Wizard d6 + con +1 (13).
+    expect(characterAccount.character.stats.health).to.equal(7);
+    expect(characterAccount.character.stats.hitPoints).to.equal(7);
   });
 
   it('initializes dice state as a player PDA', async () => {
