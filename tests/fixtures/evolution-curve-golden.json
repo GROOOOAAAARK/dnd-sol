@@ -1,0 +1,74 @@
+{
+  "comment": "Shared 5e evolution curve. Mirrors programs/dnd_sol/src/evolution.rs and src/server/content/evolution.ts.",
+  "xpTable": [
+    0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000,
+    120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000
+  ],
+  "maxLevel": 20,
+  "maxAbilityScore": 20,
+  "asiLevels": [4, 8, 12, 16, 19],
+  "hitDice": {
+    "barbarian": { "die": 12, "average": 7 },
+    "warrior": { "die": 10, "average": 6 },
+    "monk": { "die": 8, "average": 5 },
+    "thief": { "die": 8, "average": 5 },
+    "druid": { "die": 8, "average": 5 },
+    "wizard": { "die": 6, "average": 4 },
+    "sorcerer": { "die": 6, "average": 4 }
+  },
+  "startingHitPoints": [
+    { "class": "warrior", "constitution": 14, "hitPoints": 12 },
+    { "class": "wizard", "constitution": 1, "hitPoints": 1 },
+    { "class": "barbarian", "constitution": 10, "hitPoints": 12 }
+  ],
+  "cases": [
+    {
+      "level": 1,
+      "experience": 0,
+      "xpDelta": 300,
+      "expectLevel": 2,
+      "expectExperience": 300,
+      "expectLevelsGained": 1
+    },
+    {
+      "level": 1,
+      "experience": 0,
+      "xpDelta": 299,
+      "expectLevel": 1,
+      "expectExperience": 299,
+      "expectLevelsGained": 0
+    },
+    {
+      "level": 1,
+      "experience": 0,
+      "xpDelta": 2700,
+      "expectLevel": 4,
+      "expectExperience": 2700,
+      "expectLevelsGained": 3
+    },
+    {
+      "level": 5,
+      "experience": 6500,
+      "xpDelta": 100,
+      "expectLevel": 5,
+      "expectExperience": 6600,
+      "expectLevelsGained": 0
+    },
+    {
+      "level": 19,
+      "experience": 305000,
+      "xpDelta": 50000,
+      "expectLevel": 20,
+      "expectExperience": 355000,
+      "expectLevelsGained": 1
+    },
+    {
+      "level": 20,
+      "experience": 355000,
+      "xpDelta": 10000,
+      "expectLevel": 20,
+      "expectExperience": 365000,
+      "expectLevelsGained": 0
+    }
+  ]
+}
