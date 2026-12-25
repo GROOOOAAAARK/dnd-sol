@@ -1,6 +1,6 @@
 import { keccak_256 } from "@noble/hashes/sha3";
 
-import { Mimic, Zombie } from "@/assets/mocks/monsters";
+import { IceToad, Mimic, Zombie } from "@/assets/mocks/monsters";
 import type { Monster } from "@/models/types";
 import { MONSTER_ID_LEN } from "@/server/attestation/types";
 
@@ -32,10 +32,12 @@ type MonsterRecord = {
 	monster: Monster;
 };
 
-const MONSTER_RECORDS: MonsterRecord[] = [Mimic, Zombie].map((monster) => ({
-	id: createMonsterId(monster.name),
-	monster,
-}));
+const MONSTER_RECORDS: MonsterRecord[] = [Mimic, Zombie, IceToad].map(
+	(monster) => ({
+		id: createMonsterId(monster.name),
+		monster,
+	}),
+);
 
 const MONSTERS_BY_ID = new Map(
 	MONSTER_RECORDS.map((record) => [record.id, record]),
