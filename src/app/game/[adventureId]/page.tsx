@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AdventureClaimCard } from "@/components/adventure-claim-card";
 import { CombatDiceCard } from "@/components/combat-dice-card";
 import { DiceModal } from "@/components/dice-modal";
 import { Button } from "@/components/ui/button";
@@ -194,49 +195,31 @@ export default function GamePage() {
 		}
 	};
 
-	const completeCurrentAdventure = async () => {
+	const advanceAction = async (
+		action: GameAction,
+		success: boolean,
+	): Promise<boolean> => {
 		const identity = getCheckpointIdentity();
 
 		if (!identity) {
-			return;
+			return false;
 		}
 
-		const response =
-			await adventureServiceRef.current.completeAdventureCheckpoint(
-				adventureId,
-				identity,
-			);
-
-		if (response?.checkpoint) {
-			setCheckpoint(response.checkpoint);
-			setSaveMessage("Adventure completed.");
-		}
-	};
-
-	const persistStepAfterDice = async (nextStep: AdventureStep) => {
-		const identity = getCheckpointIdentity();
-
-		if (!identity) {
-			return;
-		}
-
-		if (nextStep.actions.length === 0) {
-			await completeCurrentAdventure();
-			return;
-		}
-
-		const response = await adventureServiceRef.current.saveAdventureCheckpoint(
+		const response = await combatService.advance(
 			adventureId,
-			{
-				...identity,
-				current_step_id: nextStep.id,
-			},
+			identity,
+			action.id,
+			success,
 		);
 
-		if (response?.compatible) {
-			setCheckpoint(response.checkpoint);
-			setSaveMessage("Progress saved after dice roll.");
+		if (!response?.compatible) {
+			return false;
 		}
+
+		setCheckpoint(response.checkpoint);
+		setCurrentStep(response.currentStep);
+		setSaveMessage("Progress saved.");
+		return true;
 	};
 
 	const handleAction = async (action: GameAction) => {
@@ -249,56 +232,27 @@ export default function GamePage() {
 			}
 
 			const { verifyRequirements } = gameServiceRef.current;
-			const { getNextStep } = adventureServiceRef.current;
-			const isValid = await verifyRequirements(action, character!);
+			const isValid = await verifyRequirements(action, character);
 
-			if (isValid && currentStep) {
-				const diceParams = action.dice_roll_params;
-
-				if (diceParams) {
-					if (!isSupportedDiceSides(diceParams.sides)) {
-						throw new Error(
-							`D${diceParams.sides} is not supported by the dice modal`,
-						);
-					}
-
-					setPendingDiceAction(action);
-					return;
-				}
-
-				const nextStepId =
-					action.default_next_step_id ?? action.success_next_step_id;
-
-				if (!nextStepId) {
-					throw new Error("Action has no next step configured");
-				}
-
-				const nextStep = await getNextStep(adventureId, nextStepId);
-
-				if (!nextStep) {
-					throw new Error("Next step not found");
-				}
-
-				// Combat routes read the step from the checkpoint, so the checkpoint
-				// must be committed before CombatCard mounts and asks for an encounter.
-				if (nextStep.combat) {
-					const saved = await saveCurrentAdventureProgress(nextStep);
-
-					if (!saved) {
-						setSaveMessage("Could not save progress before combat.");
-						return;
-					}
-				}
-
-				setCurrentStep(nextStep);
-
-				if (nextStep.actions.length === 0) {
-					await completeCurrentAdventure();
-				}
-			} else {
-				// Show some feedback that the action cannot be performed
+			if (!isValid) {
 				console.log("Cannot perform this action");
+				return;
 			}
+
+			const diceParams = action.dice_roll_params;
+
+			if (diceParams) {
+				if (!isSupportedDiceSides(diceParams.sides)) {
+					throw new Error(
+						`D${diceParams.sides} is not supported by the dice modal`,
+					);
+				}
+
+				setPendingDiceAction(action);
+				return;
+			}
+
+			await advanceAction(action, true);
 		} catch (error) {
 			console.error("Failed to perform action:", error);
 		} finally {
@@ -309,30 +263,13 @@ export default function GamePage() {
 	const handleDiceContinue = async (action: GameAction, result: DiceResult) => {
 		setActionLoading(true);
 		try {
-			const { getNextStep } = adventureServiceRef.current;
 			const didSucceed = result.critical_success
 				? true
 				: result.critical_failure
 					? false
 					: result.success;
-			const nextStepId = didSucceed
-				? (action.success_next_step_id ?? action.default_next_step_id)
-				: (action.failure_next_step_id ?? action.default_next_step_id);
 
-			if (!nextStepId) {
-				throw new Error("Dice action has no next step configured");
-			}
-
-			const nextStep = await getNextStep(adventureId, nextStepId);
-
-			if (!nextStep) {
-				throw new Error("Dice action has no next step configured");
-			}
-
-			// Persist before switching so a combat step's encounter sees the right
-			// checkpoint (same ordering requirement as handleAction).
-			await persistStepAfterDice(nextStep);
-			setCurrentStep(nextStep);
+			await advanceAction(action, didSucceed);
 			setPendingDiceAction(null);
 		} catch (error) {
 			console.error("Failed to continue after dice roll:", error);
@@ -566,6 +503,13 @@ export default function GamePage() {
 									>
 										End game
 									</Button>
+								) : null}
+
+								{currentStep.is_win_step ? (
+									<AdventureClaimCard
+										adventureId={adventureId}
+										identity={getCheckpointIdentity()!}
+									/>
 								) : null}
 							</>
 						)}

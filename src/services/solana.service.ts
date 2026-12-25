@@ -736,6 +736,64 @@ export function useSolanaService() {
 			: null;
 	};
 
+	/** Rust `[u8; 32]` adventure id: UTF-8, zero-padded (client-side). */
+	const adventureIdToBytes = (adventureId: string): Uint8Array => {
+		const encoded = new TextEncoder().encode(adventureId);
+
+		if (encoded.length === 0 || encoded.length > 32) {
+			throw new Error(`adventure id must be 1..32 bytes, got ${encoded.length}`);
+		}
+
+		const padded = new Uint8Array(32);
+		padded.set(encoded);
+		return padded;
+	};
+
+	const getCompletionRecordPda = (
+		characterPk: PublicKey,
+		adventureIdBytes: Uint8Array,
+	) =>
+		PublicKey.findProgramAddressSync(
+			[
+				Buffer.from("completion"),
+				characterPk.toBuffer(),
+				Buffer.from(adventureIdBytes),
+			],
+			dndSolProgramId,
+		)[0];
+
+	/** Submits the attester-signed completion ticket; returns the tx signature. */
+	const claimAdventure = async (
+		adventureId: string,
+		ticketBase64: string,
+		signatureBase64: string,
+	): Promise<string> => {
+		if (!wallet || !program || !provider) {
+			throw new Error("Wallet not connected");
+		}
+		if (!selectedCharacter?.id) {
+			throw new Error("No selected character");
+		}
+
+		const characterPk = new PublicKey(selectedCharacter.id);
+		const adventureIdBytes = adventureIdToBytes(adventureId);
+
+		return program.methods
+			.claimAdventure(
+				Array.from(adventureIdBytes),
+				Buffer.from(ticketBase64, "base64"),
+				Array.from(Buffer.from(signatureBase64, "base64")),
+			)
+			.accounts({
+				player: wallet.publicKey,
+				config: getConfigPda(),
+				character: characterPk,
+				completionRecord: getCompletionRecordPda(characterPk, adventureIdBytes),
+				systemProgram: SystemProgram.programId,
+			})
+			.rpc();
+	};
+
 	/** Decode dice PDA account data — debug / inspection only; use instruction return for gameplay. */
 	const decodeDiceRollingState = (data: Buffer): DiceResult => {
 		const diceCoder = new BorshAccountsCoder(DiceRollIDL as any);
@@ -762,5 +820,6 @@ export function useSolanaService() {
 		combatCommit,
 		combatReveal,
 		getCombatSession,
+		claimAdventure,
 	};
 }
